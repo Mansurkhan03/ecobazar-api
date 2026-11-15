@@ -7,9 +7,9 @@ namespace App\Controller\Subscribers;
 use ApiPlatform\Symfony\EventListener\EventPriorities;
 use App\Controller\Base\AbstractController;
 use App\Entity\Interfaces\CreatedAtSettableInterface;
+use App\Entity\Interfaces\CreatedBySettableInterface;
 use App\Entity\Interfaces\UpdatedAtSettableInterface;
 use App\Entity\Interfaces\UpdatedBySettableInterface;
-use App\Entity\Interfaces\CreatedBySettableInterface;
 use DateTime;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -78,3 +78,4 @@ class WriteSubscriber extends AbstractController implements EventSubscriberInter
         }
     }
 }
+

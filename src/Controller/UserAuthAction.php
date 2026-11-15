@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Component\User\Exceptions\AuthException;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use App\Component\User\TokensCreator;
 use App\Controller\Base\AbstractController;
 use App\Entity\User;
 use App\Repository\UserRepository;
 use Lexik\Bundle\JWTAuthenticationBundle\Exception\JWTEncodeFailureException;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 /**
@@ -39,7 +39,7 @@ class UserAuthAction extends AbstractController
         if ($user->isDeleted()) {
             throw new AccessDeniedHttpException('Access denied');
         }
-        
+
         if (!$passwordEncoder->isPasswordValid($user, $data->getPassword())) {
             $this->throwInvalidCredentials();
         }
@@ -55,3 +55,4 @@ class UserAuthAction extends AbstractController
         throw new AuthException('Invalid credentials');
     }
 }
+

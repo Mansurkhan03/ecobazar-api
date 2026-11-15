@@ -56,3 +56,4 @@ class AskRolesAddToUserCommand extends Command
         return Command::SUCCESS;
     }
 }
+

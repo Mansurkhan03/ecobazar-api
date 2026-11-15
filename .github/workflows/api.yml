@@ -1,0 +1,12 @@
+name: API checks
+on: [push, pull_request]
+jobs:
+  commerce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bin/bootstrap
+      - run: bin/compose exec -T php composer audit --abandoned=report
+      - run: bin/compose exec -T -u www-data php bin/console lint:container
+      - run: bin/compose exec -T php vendor/bin/php-cs-fixer check
+      - run: bin/test-commerce

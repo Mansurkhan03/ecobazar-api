@@ -24,3 +24,4 @@ class RefreshTokenRequestDto
         return $this->refreshToken;
     }
 }
+

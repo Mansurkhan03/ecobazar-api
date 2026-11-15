@@ -20,3 +20,4 @@ class RefreshTokenDto
         return $this->iat;
     }
 }
+

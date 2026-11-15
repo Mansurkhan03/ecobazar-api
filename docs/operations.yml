@@ -1,0 +1,37 @@
+/auth/login: {post: [email, password]}
+/auth/register: {post: [email, password]}
+/auth/recover: {post: [email]}
+/auth/reset: {post: [token, password]}
+/auth/logout: {post: []}
+/settings: {get: []}
+/categories: {get: []}
+/me: {get: [], patch: [name]}
+/me/addresses: {post: [address]}
+'/me/addresses/{id}': {put: [address], delete: []}
+'/products/{id}/reviews': {post: [rating, comment]}
+/wishlist: {get: []}
+'/wishlist/{id}': {put: [], delete: []}
+/cart: {get: []}
+'/cart/items/{id}': {put: [quantity]}
+/checkout/quote: {post: [address, delivery, payment]}
+/orders: {post: [quoteId]}
+'/orders/{id}': {get: []}
+'/content/{slug}': {get: []}
+/admin/analytics: {get: []}
+/admin/category-options: {get: []}
+/admin/media: {post: [file]}
+/admin/settings: {get: [], patch: [storeName, contactEmail, contactPhone, currency, paymentMethods]}
+/admin/categories: {get: [], post: [name, visible]}
+'/admin/categories/{id}': {get: [], patch: [name, visible], delete: []}
+/admin/products: {get: [], post: [name, categoryId, description, price, currency, stock, unit, published, imageIds]}
+'/admin/products/{id}': {get: [], patch: [name, categoryId, description, price, currency, stock, unit, published, imageIds]}
+/admin/orders: {get: []}
+'/admin/orders/{id}': {get: []}
+'/admin/orders/{id}/transitions': {post: [transition, version]}
+/admin/reviews: {get: []}
+'/admin/reviews/{id}': {get: [], delete: []}
+'/admin/reviews/{id}/moderation': {post: [decision]}
+/admin/delivery: {get: [], post: [name, fee, currency, serviceArea, enabled]}
+'/admin/delivery/{id}': {get: [], patch: [name, fee, currency, serviceArea, enabled], delete: []}
+/admin/content: {get: [], post: [slug, title, body, published]}
+'/admin/content/{id}': {get: [], patch: [slug, title, body, published], delete: []}

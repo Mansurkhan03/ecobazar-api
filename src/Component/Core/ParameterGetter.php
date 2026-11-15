@@ -74,3 +74,4 @@ class ParameterGetter
         return (float)$this->get($name);
     }
 }
+

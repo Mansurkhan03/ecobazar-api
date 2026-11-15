@@ -7,3 +7,4 @@ trait DeletedAtAndByAccessorsTrait
     use DeletedAtAccessorsTrait;
     use DeletedByAccessorsTrait;
 }
+

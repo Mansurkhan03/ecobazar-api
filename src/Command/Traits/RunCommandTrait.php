@@ -1,10 +1,14 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace App\Command\Traits;
 
 use App\Command\Interfaces\GetOutputInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArrayInput;
+
+use function system;
 
 /**
  * Trait RunCommandsTrait
@@ -55,3 +59,4 @@ trait RunCommandTrait
         return $this->getApplication()->find($name);
     }
 }
+

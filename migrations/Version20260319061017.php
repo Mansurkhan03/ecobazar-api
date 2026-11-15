@@ -33,3 +33,4 @@ final class Version20260319061017 extends AbstractMigration
         $this->addSql('DROP TABLE user');
     }
 }
+

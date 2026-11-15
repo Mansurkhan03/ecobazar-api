@@ -1,0 +1,150 @@
+"""Run against an isolated local test stack. Creates unique fixtures."""
+import base64
+import concurrent.futures
+import http.cookiejar
+import json
+import os
+import secrets
+import re
+import subprocess
+import urllib.error
+import urllib.request
+from urllib.parse import urlparse
+
+root = os.environ['SHOP_TEST_URL'].rstrip('/')
+assert urlparse(root).hostname in ('localhost', '127.0.0.1')
+tag = secrets.token_hex(5)
+password = secrets.token_urlsafe(24)
+admin_email = f'owner-{tag}@example.test'
+compose = ['bin/compose', '-p', os.environ['SHOP_TEST_PROJECT']]
+assert compose[-1].startswith('ecobazar-test')
+subprocess.run(compose + ['exec', '-T', '-u', 'www-data', 'php', 'bin/console',
+                          'shop:create-admin', admin_email], input=password+'\n', text=True,
+               stdout=subprocess.DEVNULL, check=True)
+def call(path, method='GET', data=None, token=None, expected=200, extra=None, client=None):
+    headers = {'Accept': 'application/json', 'Content-Type': 'application/json', **(extra or {})}
+    if token:
+        headers['Authorization'] = 'Bearer '+token
+    req = urllib.request.Request(root+path, data=json.dumps(data).encode() if data is not None else None,
+                                 method=method, headers=headers)
+    try:
+        result = (client or urllib.request.build_opener()).open(req, timeout=20)
+    except urllib.error.HTTPError as exc:
+        result = exc
+    raw = result.read()
+    assert result.status == expected, (method, path, result.status, raw[:240])
+    return json.loads(raw) if raw and raw != b'null' else None
+def login(email, client=None):
+    return call('/auth/login', 'POST', {'email':email,'password':password},client=client)['token']
+def customer(tag,client=None):
+    email=f'customer-{tag}@example.test'
+    call('/auth/register','POST',{'email':email,'password':password},expected=201)
+    return login(email,client)
+owner=login(admin_email)
+assert 'ROLE_ADMIN' in call('/me',token=owner)['roles']
+def admin(path,method='GET',data=None,expected=200):
+    return call('/admin'+path,method,data,owner,expected)
+call('/admin/settings',expected=401)
+settings=admin('/settings')
+assert settings['currency']=='UZS' and settings['paymentMethods']==['cash']
+assert settings['availablePaymentMethods']==[{'id':'cash','name':'Cash on delivery'}]
+category=admin('/categories','POST',{'name':'Fruit '+tag,'visible':True},201)
+product=admin('/products','POST',{'name':'Apples '+tag,'categoryId':category['id'],'description':'Fresh','currency':'UZS','price':21500,'stock':3,'unit':'kg','published':True},201)
+pid=product['id']
+assert call('/products?q=Apples&sort=price')['items'][0]['id']==pid
+boundary = 'ecobazar' + tag
+pixel = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNg+M8AAAICAQB7CYF4AAAAAElFTkSuQmCC')
+body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="fixture.png"\r\nContent-Type: image/png\r\n\r\n'.encode()
+        + pixel + f'\r\n--{boundary}--\r\n'.encode())
+upload = urllib.request.Request(root+'/admin/media', data=body,
+    headers={'Authorization':'Bearer '+owner,'Content-Type':'multipart/form-data; boundary='+boundary})
+with urllib.request.urlopen(upload) as response:
+    media=json.load(response)
+admin('/products/'+str(pid),'PATCH',{'imageIds':[media['id']]})
+url=call('/products/'+str(pid))['images'][0]
+assert urllib.request.urlopen(url).read()[8:12]==b'WEBP'
+delivery=admin('/delivery','POST',{'name':'Courier '+tag,'fee':3500,'currency':'UZS','serviceArea':'*','enabled':True},201)
+guest=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+call('/cart/items/'+str(pid),'PUT',{'quantity':2},client=guest)
+buyer=customer(tag,guest)
+other=customer(tag+'b')
+call('/admin/settings',token=buyer,expected=403)
+assert call('/cart',token=buyer)['items'][0]['quantity']==2
+call('/products/'+str(pid)+'/reviews','POST',{'rating':5,'comment':'Fresh'},buyer,201)
+assert not call('/products/'+str(pid))['reviews']
+review=admin('/reviews?q=Apples')['items'][-1]
+admin('/reviews/%s/moderation'%review['id'],'POST',{'decision':'approve'})
+assert call('/products/'+str(pid))['rating']==5
+def quote(token):
+    return call('/checkout/quote','POST',{'address':'Market Street','delivery':delivery['id'],'payment':'cash'},token)
+def place(token,q,key,expected=200):
+    return call('/orders','POST',{'quoteId':q['id']},token,expected,{'Idempotency-Key':key})
+old=quote(buyer)
+assert old['total']==46500
+admin('/delivery/'+str(delivery['id']),'PATCH',{'fee':4500})
+place(buyer,old,tag,409)
+valid=quote(buyer)
+assert valid['total']==47500
+with concurrent.futures.ThreadPoolExecutor(2) as pool:
+    receipts=list(pool.map(lambda _:place(buyer,valid,tag),range(2)))
+order=receipts[0]
+assert order['id']==receipts[1]['id'] and order['paymentStatus']=='pending'
+assert call('/products/'+str(pid))['stock']==1
+call('/orders/'+str(order['id']),token=other,expected=404)
+oid='/orders/'+str(order['id'])+'/transitions'
+for action in ['pack','ship','deliver']:
+    order=admin(oid,'POST',{'version':order['version'],'transition':action})
+assert order['paymentStatus']=='paid'
+metrics=admin('/analytics')
+assert metrics['revenue']==47500 and metrics['orders']==1 and metrics['units']==2
+if os.environ.get('SHOP_TEST_CLIENTS') == '1':
+    subprocess.run(['node', 'tests/clients.cjs'], check=True, env=dict(os.environ,
+                   TEST_PRODUCT=str(pid), TEST_NAME=product['name'], TEST_OWNER=admin_email,
+                   TEST_PASSWORD=password, TEST_ORDER=order['reference']))
+# Two independently valid quotes compete for the final unit.
+for session in (buyer, other):
+    call('/cart/items/'+str(pid), 'PUT', {'quantity':1}, session)
+attempts = [(session, quote(session), secrets.token_hex(8)) for session in (buyer, other)]
+def compete(attempt):
+    session, candidate, key = attempt
+    try:
+        return place(session, candidate, key)
+    except AssertionError as error:
+        assert error.args[0][2] == 409
+        return None
+with concurrent.futures.ThreadPoolExecutor(2) as pool:
+    winners = [result for result in pool.map(compete, attempts) if result]
+assert len(winners)==1 and call('/products/'+str(pid))['stock']==0
+winner=winners[0]
+action={'version':winner['version'], 'transition':'cancel'}
+path='/orders/'+str(winner['id'])+'/transitions'
+admin(path,'POST',action)
+admin(path,'POST',action,409)
+assert call('/products/'+str(pid))['stock']==1 and admin('/analytics')['revenue']==47500
+admin('/products/'+str(pid),'PATCH',{'published':False})
+call('/products/'+str(pid),expected=404)
+assert call('/orders/'+str(order['id']),token=buyer)['items'][0]['price']==21500
+call('/auth/logout','POST',token=buyer,expected=204)
+call('/me',token=buyer,expected=401)
+print('Verified permissions, guest merge, moderation, UZS quotes, concurrent retries, stock, snapshots, COD collection, analytics and logout.')
+
+email='customer-'+tag+'b@example.test'
+call('/auth/recover','POST',{'email':email},expected=202)
+def mailbox(path):
+    command = compose + ['exec','-T','php','php','-r',
+                        'echo file_get_contents("http://mailpit:8025/api/v1/".$argv[1]);',path]
+    return json.loads(subprocess.check_output(command))
+messages = mailbox('messages')['messages']
+entry = next(m for m in messages if m['To'][0]['Address']==email)
+token = re.search(r'token=([a-f0-9]{64})', mailbox('message/'+entry['ID'])['Text']).group(1)
+reset = {'token':token, 'password':secrets.token_urlsafe(20)}
+call('/auth/reset','POST',reset,expected=204)
+call('/auth/reset','POST',reset,expected=422)
+call('/me',token=other,expected=401)
+assert call('/auth/login','POST',{'email':email,'password':reset['password']})['token']
+admin('/settings','PATCH',{'currency':'EUR'})
+assert call('/settings')['currency']=='EUR'
+assert call('/products')['items']==[]
+assert admin('/orders/'+str(order['id']))['currency']=='UZS'
+admin('/settings','PATCH',{'currency':'UZS'})
+print('Verified competing checkouts, cancellation, SMTP recovery and single-use reset.')

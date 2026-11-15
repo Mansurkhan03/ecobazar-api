@@ -20,3 +20,4 @@ class DeleteAction extends AbstractController
         return $this->responseEmpty();
     }
 }
+

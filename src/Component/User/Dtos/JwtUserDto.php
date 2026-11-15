@@ -65,3 +65,4 @@ class JwtUserDto implements JWTUserInterface
         return (string)$this->getId();
     }
 }
+

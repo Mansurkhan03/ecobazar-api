@@ -1,0 +1,21 @@
+services:
+  edge:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      API_HOST: ${API_HOST:?Set the API DNS name}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls_data:/data
+      - tls_config:/config
+    depends_on: [nginx]
+  nginx:
+    ports: !reset []
+  php:
+    environment:
+      APP_ENV: prod
+      APP_DEBUG: "0"
+volumes:
+  tls_data:
+  tls_config:

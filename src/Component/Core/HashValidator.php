@@ -7,6 +7,10 @@ namespace App\Component\Core;
 use RuntimeException;
 use Symfony\Component\HttpKernel\KernelInterface;
 
+use function is_array;
+use function md5;
+use function trim;
+
 class HashValidator
 {
     private KernelInterface $kernel;
@@ -38,3 +42,4 @@ class HashValidator
         return $this->kernel->getContainer()->getParameter($env);
     }
 }
+

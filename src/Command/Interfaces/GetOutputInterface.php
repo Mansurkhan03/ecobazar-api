@@ -1,4 +1,6 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace App\Command\Interfaces;
 
@@ -10,3 +12,4 @@ interface GetOutputInterface
     public function getOutput(): OutputInterface;
     public function getSymfonyStyleOutput(): SymfonyStyle;
 }
+

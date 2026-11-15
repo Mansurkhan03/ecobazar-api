@@ -18,3 +18,4 @@ trait DeletedAtAccessorsTrait
         return $this;
     }
 }
+

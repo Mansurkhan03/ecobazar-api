@@ -1,0 +1,26 @@
+# Ecobazar storefront
+
+Use Node 22 and run `npm ci && npm run dev`, or run `docker compose up dev` on port 5173. Development with no API URL supplies a six-product sample market in USD. Sample carts and wishlists persist in this browser. Live accounts, editable store information, reviews, checkout and orders require the API.
+
+Copy `.env.example` to `.env.local` and set VITE_API_URL to the customer API base before starting Vite or building. The URL becomes public bundle configuration. Allow the storefront origin for credentialed requests on the API. Live guest carts assume an API-managed cookie and server-side merge on login. Live wishlists and checkout assume a signed-in customer.  Payment provider, service area, available methods, currency and fees come from API responses.
+
+## Integration contract
+
+These JSON operations are implemented by the Symfony API. Paths are relative to VITE_API_URL. Keep credentials, catalog visibility, review moderation, inventory, pricing and order ownership under server control.
+
+- GET /categories returns an array of category names. GET /products accepts q, category, sort (price or default) and page (12 per page) and returns items and total. GET /products/{id} returns one product. Products carry id, name, category, price in minor units, currency, stock, unit, images (ordered URLs), description and approved reviews. POST /products/{id}/reviews accepts rating and comment.
+- POST /auth/login takes email and password and returns token. Send it as a bearer token. Registration accepts email and password, recovery accepts email, and reset accepts token and password. Logout invalidates the session. Field validation responses carry violations with propertyPath and message.
+- GET /me returns name, addresses and order summaries. PATCH /me accepts name. POST /me/addresses and PUT /me/addresses/{id} accept address text. DELETE removes an address. GET /wishlist returns products. PUT or DELETE /wishlist/{productId} sets membership.
+- GET /cart returns items containing product and quantity. PUT /cart/items/{productId} accepts quantity (zero removes). Return current prices, quantities and availability after a write.
+- POST /checkout/quote accepts address and selected delivery and payment IDs. Return eligible deliveries and payments as id/name pairs, selected IDs, item and fee lines with label and amount, total, currency and a quote id. POST /orders accepts quoteId and an Idempotency-Key. Return 409 with detail when reconfirmation is required. Retries with the original key and quote must recover the same order. Return id and optionally the provider's HTTPS paymentUrl. Configure the provider return address to open /#/orders/{id}.
+- GET /orders/{id} returns reference, status, paymentStatus, immutable items (name, quantity and amount), deliveryFee, address, total and currency. Pending payment is checked again while the order page is open. GET /content/{slug} supplies the published title and plain-text body for contact, FAQ, privacy, delivery and returns.
+
+GET /settings returns public contact details, the store name and effective currency.
+
+## Verification and release
+
+Run npm run check and npm test (install Chromium with npx playwright install chromium or set CHROME_BIN). Build with npm run build or docker compose --profile build run --rm generate. Serve dist over HTTPS. Hash routes support direct product and receipt links on static hosting. Keep the previous dist and its matching API configuration for rollback.
+
+On staging use the real API and provider test environment. Exercise registration and recovery, account isolation after logout, review moderation, a changed delivery fee, an interrupted order response and delayed payment confirmation. Check that each retry yields one order and the receipt retains its original details. Promote the tested build against a compatible API and restore the previous build if smoke checks fail.
+
+The storefront follows the fourth Shopery homepage (Figma frame 500:1101), including its Best Deal section (521:988). Static design assets and Poppins are served locally. Set VITE_DEAL_END to an ISO timestamp with timezone to display a countdown for an active promotion. Live catalog images, prices, and availability come from the API.

@@ -1,5 +1,4 @@
-controllers:
-    resource:
-        path: ../src/Controller/
-        namespace: App\Controller
+shop:
+    resource: ../src/Controller/Shop/
     type: attribute
+    prefix: /api

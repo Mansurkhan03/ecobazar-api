@@ -14,3 +14,4 @@ class UserAboutMeAction extends AbstractController
         return $this->getUser();
     }
 }
+

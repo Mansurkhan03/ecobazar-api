@@ -11,6 +11,7 @@ use App\Entity\User;
 use App\Repository\UserRepository;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 /**
  * Class CreateUserController
@@ -25,15 +26,17 @@ class UserChangePasswordAction extends AbstractController
     public function __invoke(
         User $data,
         UserManager $userManager,
+        UserPasswordHasherInterface $hasher,
         UserRepository $repository,
         int $id
     ): User {
         $user = $this->findEntityOrError($repository, $id);
         $this->validate($data);
 
-        $userManager->hashPassword($user, $data->getPassword());
+        $user->setPassword($hasher->hashPassword($user, $data->getPassword()));
         $userManager->save($user, true);
 
         return $user;
     }
 }
+

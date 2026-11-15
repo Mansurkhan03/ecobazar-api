@@ -79,3 +79,4 @@ class UserAuthByRefreshTokenAction extends AbstractController
         return $denormalizer->denormalize($data, RefreshTokenDto::class);
     }
 }
+

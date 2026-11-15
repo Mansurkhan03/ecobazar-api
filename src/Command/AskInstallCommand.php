@@ -14,6 +14,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Throwable;
 
+use function sleep;
+
 #[AsCommand(
     name: 'ask:install',
     description: 'Do first settings for Api-Starter-Kit',
@@ -72,3 +74,4 @@ class AskInstallCommand extends Command implements GetOutputInterface
         }
     }
 }
+

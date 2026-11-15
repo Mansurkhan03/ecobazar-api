@@ -1,4 +1,6 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace App\Component\User\Exceptions;
 
@@ -12,3 +14,4 @@ class AuthException extends UnauthorizedHttpException
         parent::__construct($message, $message);
     }
 }
+

@@ -65,7 +65,8 @@ class AbstractController extends \Symfony\Bundle\FrameworkBundle\Controller\Abst
         string $format = ResponseFormat::JSONLD
     ): Response {
         return (new Response(
-            $this->getSerializer()->serialize($content, $format), $status
+            $this->getSerializer()->serialize($content, $format),
+            $status
         ));
     }
 
@@ -142,3 +143,4 @@ class AbstractController extends \Symfony\Bundle\FrameworkBundle\Controller\Abst
         throw new NotFoundHttpException($text);
     }
 }
+

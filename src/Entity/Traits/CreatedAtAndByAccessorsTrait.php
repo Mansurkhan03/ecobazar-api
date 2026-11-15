@@ -7,3 +7,4 @@ trait CreatedAtAndByAccessorsTrait
     use CreatedAtAccessorsTrait;
     use CreatedByAccessorsTrait;
 }
+

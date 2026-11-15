@@ -1,4 +1,6 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace App\Entity\Interfaces;
 
@@ -8,3 +10,4 @@ interface CreatedBySettableInterface
 {
     public function setCreatedBy(UserInterface $user): static;
 }
+

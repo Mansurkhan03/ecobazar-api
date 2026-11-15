@@ -7,6 +7,9 @@ namespace App\Component\Core;
 use Random\RandomException;
 use RuntimeException;
 
+use function random_int;
+use function strlen;
+
 final class SlugGenerator
 {
     private const CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -52,3 +55,4 @@ final class SlugGenerator
         return $slug;
     }
 }
+

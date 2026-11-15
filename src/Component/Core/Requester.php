@@ -15,6 +15,13 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 use Throwable;
 
+use function array_keys;
+use function is_array;
+use function is_object;
+use function str_replace;
+use function strlen;
+use function substr;
+
 class Requester
 {
     private LoggerInterface $logger;
@@ -145,3 +152,4 @@ class Requester
         return substr($result, 0, 0 - strlen($glue));
     }
 }
+

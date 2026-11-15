@@ -1,0 +1,236 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Component\Shop;
+
+use App\Component\Payment\Providers;
+use App\Entity\Delivery;
+use App\Entity\Product;
+use App\Entity\Purchase;
+use App\Entity\Quote;
+use App\Entity\User;
+use stdClass;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+use function bin2hex;
+use function get_object_vars;
+use function hash;
+use function in_array;
+use function json_decode;
+use function json_encode;
+use function mb_stripos;
+use function random_bytes;
+use function time;
+
+final readonly class Orders
+{
+    public function __construct(private Catalog $catalog, private Records $rows, private Carts $carts, private Providers $providers)
+    {
+    }
+
+    public function calculate(User $user, string $address, int $delivery, string $payment): object
+    {
+        $result = new stdClass();
+        $result->currency = $this->catalog->currency();
+        $result->deliveries = [];
+        $result->payments = [];
+        $result->delivery = '';
+        $result->payment = '';
+        $result->deliveryMethod = '';
+        $result->deliveryFee = 0;
+        $result->items = [];
+        $result->lines = [];
+        $result->total = 0;
+
+        foreach ($this->carts->lines('u:' . $user->getId()) as $line) {
+            $p = $this->rows->get(Product::class, $line->productId);
+
+            if (!$this->catalog->isPublic($p) || $line->quantity > $p->stock || $p->currency !== $result->currency) {
+                throw new ConflictHttpException('Cart availability changed. Update your cart.');
+            }
+
+            $item = new stdClass();
+            $item->id = $p->id;
+            $item->name = $p->name;
+            $item->quantity = $line->quantity;
+            $item->price = $p->price;
+            $item->amount = $p->price * $line->quantity;
+            $result->items[] = $item;
+            $result->lines[] = $this->line($p->name . ' × ' . $line->quantity, $item->amount);
+            $result->total += $item->amount;
+        }
+
+        if ($result->items === []) {
+            throw new ConflictHttpException('Your cart is empty.');
+        }
+
+        foreach ($this->rows->list(Delivery::class, 'enabled', true) as $method) {
+            if ($method->currency !== $result->currency || ($method->serviceArea !== '*' && mb_stripos($address, $method->serviceArea) === false)) {
+                continue;
+            }
+
+            $option = new stdClass();
+            $option->id = $method->id;
+            $option->name = $method->name;
+            $result->deliveries[] = $option;
+
+            if ($method->id === $delivery) {
+                $result->delivery = $delivery;
+                $result->deliveryMethod = $method->name;
+                $result->deliveryFee = $method->fee;
+                $result->total += $method->fee;
+                $result->lines[] = $this->line($method->name, $method->fee);
+            }
+        }
+
+        if ($result->total > 9007199254740991) {
+            throw new ConflictHttpException('Order total exceeds the supported maximum.');
+        }
+
+        $result->payments = $this->providers->list($this->catalog->settings()->paymentMethods);
+
+        foreach ($result->payments as $option) {
+            if ($option->id === $payment) {
+                $result->payment = $payment;
+            }
+        }
+
+        return $result;
+    }
+
+    private function line(string $name, int $amount): object
+    {
+        $line = new stdClass();
+        $line->label = $name;
+        $line->amount = $amount;
+        return $line;
+    }
+
+    public function quote(User $user, object $input): object
+    {
+        $address = Input::text($input->address ?? null, 'address', 2000);
+        $view = $this->calculate($user, $address, (int) ($input->delivery ?? 0), (string) ($input->payment ?? ''));
+        $view->id = null;
+
+        if ($view->delivery !== '' && $view->payment !== '') {
+            $quote = $this->rows->createQuote();
+            $quote->owner = $user->getId();
+            $quote->address = $address;
+            $quote->delivery = $view->delivery;
+            $quote->payment = $view->payment;
+            unset($view->id);
+            $quote->fingerprint = hash('sha256', json_encode($view, JSON_THROW_ON_ERROR));
+            $quote->expires = time() + 900;
+            $this->rows->save($quote);
+            $view->id = $quote->id;
+        }
+
+        return $view;
+    }
+
+    public function place(User $user, int $quoteId, string $key): object
+    {
+        foreach ($this->rows->list(Purchase::class, 'owner', $user->getId()) as $prior) {
+            if ($prior->requestKey === $key && $prior->quoteId !== $quoteId) {
+                throw new ConflictHttpException('This attempt belongs to a different quote.');
+            }
+
+            if ($prior->quoteId === $quoteId) {
+                return $this->view($prior);
+            }
+        }
+
+        $quote = $this->rows->get(Quote::class, $quoteId);
+
+        if ($quote->owner !== $user->getId()) {
+            throw new NotFoundHttpException();
+        }
+
+        $current = $this->calculate($user, $quote->address, $quote->delivery, $quote->payment);
+
+        if ($quote->expires < time() || hash('sha256', json_encode($current, JSON_THROW_ON_ERROR)) !== $quote->fingerprint) {
+            throw new ConflictHttpException('Your quote changed or expired. Review the latest total.');
+        }
+
+        $order = $this->rows->createPurchase();
+        $order->owner = $user->getId();
+        $order->customerName = $user->name;
+        $order->customerEmail = $user->getEmail();
+        $order->address = $quote->address;
+        $order->quoteId = $quoteId;
+        $order->requestKey = $key;
+        $order->reference = 'EC-' . bin2hex(random_bytes(8));
+        $order->placed = time();
+        $order->itemsJson = json_encode($current->items, JSON_THROW_ON_ERROR);
+        $order->currency = $current->currency;
+        $order->total = $current->total;
+        $order->deliveryFee = $current->deliveryFee;
+        $order->deliveryMethod = $current->deliveryMethod;
+        $order->payment = $quote->payment;
+        $order->status = 'placed';
+        $this->providers->get($order->payment)->initialize($order);
+        $order->version = 1;
+
+        foreach ($current->items as $item) {
+            $product = $this->rows->get(Product::class, $item->id);
+            $product->stock -= $item->quantity;
+            $this->rows->save($product);
+        }
+
+        foreach ($this->carts->lines('u:' . $user->getId()) as $line) {
+            $this->rows->remove($line);
+        }
+
+        $this->rows->save($order);
+        return $this->view($order);
+    }
+
+    public function view(Purchase $order): object
+    {
+        $view = (object) get_object_vars($order);
+        unset($view->owner, $view->quoteId, $view->requestKey, $view->itemsJson);
+        $view->items = json_decode($order->itemsJson);
+        $view->allowedTransitions = match ($order->status) {
+            'placed' => ['pack', 'cancel'],
+            'packing' => ['ship', 'cancel'],
+            'shipped' => ['deliver'],
+            default => [],
+        };
+
+        return $view;
+    }
+
+    public function transition(Purchase $order, object $input): object
+    {
+        $action = $input->transition ?? '';
+
+        if (($input->version ?? null) !== $order->version || !in_array($action, $this->view($order)->allowedTransitions, true)) {
+            throw new ConflictHttpException('Order state changed.');
+        }
+
+        $order->status = match ($action) {
+            'pack' => 'packing', 'ship' => 'shipped', 'deliver' => 'delivered', 'cancel' => 'cancelled'
+        };
+
+        if ($action === 'cancel') {
+            foreach (json_decode($order->itemsJson) as $item) {
+                $p = $this->rows->get(Product::class, $item->id);
+                $p->stock += $item->quantity;
+                $this->rows->save($p);
+            }
+
+            $order->paymentStatus = 'cancelled';
+        }
+
+        if ($action === 'deliver') {
+            $this->providers->get($order->payment)->handleDelivery($order);
+        }
+
+        $order->version++;
+        $this->rows->save($order);
+        return $this->view($order);
+    }
+}
+

@@ -18,3 +18,4 @@ trait UpdatedAtAccessorsTrait
         return $this;
     }
 }
+

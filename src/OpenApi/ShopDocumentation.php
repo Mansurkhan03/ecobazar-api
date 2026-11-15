@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\OpenApi;
+
+use ApiPlatform\OpenApi\Factory\OpenApiFactoryInterface;
+use ApiPlatform\OpenApi\Model\Operation;
+use ApiPlatform\OpenApi\Model\Parameter;
+use ApiPlatform\OpenApi\Model\PathItem;
+use ApiPlatform\OpenApi\Model\RequestBody;
+use ApiPlatform\OpenApi\Model\Response;
+use ApiPlatform\OpenApi\OpenApi;
+use ArrayObject;
+use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
+use Symfony\Component\Yaml\Yaml;
+
+use function preg_match_all;
+use function str_starts_with;
+use function strtoupper;
+use function ucfirst;
+
+#[AsDecorator(decorates: 'api_platform.openapi.factory')]
+final readonly class ShopDocumentation implements OpenApiFactoryInterface
+{
+    public function __construct(private OpenApiFactoryInterface $inner)
+    {
+    }
+
+    public function __invoke(array $context = []): OpenApi
+    {
+        $document = ($this->inner)($context);
+        $routes = Yaml::parseFile(__DIR__ . '/../../docs/operations.yml');
+
+        foreach ($routes as $path => $methods) {
+            $item = new PathItem();
+
+            foreach ($methods as $method => $fields) {
+                $setter = 'with' . ucfirst($method);
+                $item = $item->$setter($this->describe($path, $method, $fields));
+            }
+
+            $document->getPaths()->addPath('/api' . $path, $item);
+        }
+
+        return $document;
+    }
+
+    private function describe(string $path, string $method, array $fields): Operation
+    {
+        $parameters = [];
+        preg_match_all('/\{(\w+)\}/', $path, $matches);
+
+        foreach ($matches[1] as $name) {
+            $parameters[] = new Parameter($name, 'path', required: true, schema: ['type' => $name === 'id' ? 'integer' : 'string']);
+        }
+
+        if ($path === '/orders' && $method === 'post') {
+            $parameters[] = new Parameter('Idempotency-Key', 'header', required: true, schema: ['type' => 'string']);
+        }
+
+        $operation = new Operation(
+            tags: [str_starts_with($path, '/admin/') ? 'Administration' : 'Storefront'],
+            summary: strtoupper($method) . ' ' . $path,
+            parameters: $parameters,
+            requestBody: $fields === [] ? null : $this->describeBody($fields),
+        );
+
+        return $operation->addResponse(new Response(description: 'See the storefront and Admin contracts for response fields and status codes.'));
+    }
+
+    private function describeBody(array $fields): RequestBody
+    {
+        $properties = new ArrayObject();
+
+        foreach ($fields as $field) {
+            $properties[$field] = match ($field) {
+                'rating', 'quantity', 'delivery', 'quoteId', 'version', 'categoryId', 'price', 'stock', 'fee' => ['type' => 'integer'],
+                'visible', 'published', 'enabled' => ['type' => 'boolean'],
+                'file' => ['type' => 'string', 'format' => 'binary'],
+                'imageIds' => ['type' => 'array', 'items' => ['type' => 'integer']],
+                'paymentMethods' => ['type' => 'array', 'items' => ['type' => 'string']],
+                default => ['type' => 'string'],
+            };
+        }
+
+        $media = $fields === ['file'] ? 'multipart/form-data' : 'application/json';
+        $content = new ArrayObject([$media => ['schema' => ['type' => 'object', 'properties' => $properties, 'additionalProperties' => false]]]);
+
+        return new RequestBody(content: $content, required: true);
+    }
+}
+

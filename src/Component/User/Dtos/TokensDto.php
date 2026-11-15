@@ -11,7 +11,6 @@ class TokensDto
     public function __construct(
         #[Groups(['users:read'])]
         private string $accessToken,
-
         #[Groups(['users:read'])]
         private string $refreshToken
     ) {
@@ -27,3 +26,4 @@ class TokensDto
         return $this->refreshToken;
     }
 }
+

@@ -1,0 +1,25 @@
+services:
+  mailpit:
+    ports: !reset []
+  nginx:
+    volumes:
+      - test_uploads:/var/www/html/public/uploads:ro
+  php:
+    environment:
+      APP_ENV: dev
+      DATABASE_URL: "mysql://ecobazar:${DATABASE_PASSWORD}@db:3306/ecobazar_api"
+      SHOP_CURRENCY: UZS
+      SHOP_SECURE_COOKIES: "0"
+      PUBLIC_MEDIA_ORIGIN: ""
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
+      SMTP_TLS: ""
+      RECOVERY_FROM: store@ecobazar.test
+      STOREFRONT_URL: http://127.0.0.1:18511
+      CORS_ALLOW_ORIGIN: '^http://127[.]0[.]0[.]1(:[0-9]+)?$'
+    volumes:
+      - test_uploads:/var/www/html/public/uploads
+volumes:
+  test_uploads:

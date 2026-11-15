@@ -8,3 +8,4 @@ trait CreatedUpdatedDeletedAtAndByTrait
     use UpdatedAtAndByAccessorsTrait;
     use DeletedAtAndByAccessorsTrait;
 }
+

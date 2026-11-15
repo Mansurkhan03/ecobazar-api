@@ -36,3 +36,4 @@ class UserCreateAction extends AbstractController
         return $user;
     }
 }
+

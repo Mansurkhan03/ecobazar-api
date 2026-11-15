@@ -4,6 +4,17 @@
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
+    shop.smtp_host: '%env(SMTP_HOST)%'
+    shop.smtp_port: '%env(SMTP_PORT)%'
+    shop.smtp_user: '%env(SMTP_USER)%'
+    shop.smtp_password: '%env(SMTP_PASSWORD)%'
+    shop.smtp_tls: '%env(SMTP_TLS)%'
+    shop.currency: '%env(SHOP_CURRENCY)%'
+    shop.frontend: '%env(STOREFRONT_URL)%'
+    shop.media_origin: '%env(PUBLIC_MEDIA_ORIGIN)%'
+    shop.secure_cookies: '%env(bool:SHOP_SECURE_COOKIES)%'
+    shop.media: '%kernel.project_dir%/public/uploads'
+    shop.mail_from: '%env(RECOVERY_FROM)%'
     tokens_creator.access_expiration_period: '%env(TOKEN_ACCESS_EXPIRATION_PERIOD)%'
     tokens_creator.refresh_expiration_period: '%env(TOKEN_REFRESH_EXPIRATION_PERIOD)%'
 

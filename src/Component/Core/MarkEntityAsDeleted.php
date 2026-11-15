@@ -30,3 +30,4 @@ class MarkEntityAsDeleted extends AbstractManager
         $this->save($entity, $needToFlush);
     }
 }
+

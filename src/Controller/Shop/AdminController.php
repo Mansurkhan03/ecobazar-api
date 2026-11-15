@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controller\Shop;
+
+use App\Component\Media\Uploads;
+use App\Component\Shop\{Administration, Analytics, Catalog, Input, Orders, Records};
+use App\Controller\Base\AbstractController;
+use App\Entity\{Category, Purchase, Review};
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+
+use function gmdate;
+use function in_array;
+use function time;
+
+#[IsGranted('ROLE_ADMIN')]
+#[Route('/admin')]
+final class AdminController extends AbstractController
+{
+    #[Route('/analytics', methods: ['GET'])]
+    public function getReport(Request $request, Analytics $analytics): JsonResponse
+    {
+        return new JsonResponse($analytics->report($request->query->getString('from', gmdate('Y-m-d', time() - 29 * 86400)), $request->query->getString('to', gmdate('Y-m-d'))));
+    }
+
+    #[Route('/category-options', methods: ['GET'])]
+    public function listOptions(Records $rows): JsonResponse
+    {
+        return new JsonResponse($rows->list(Category::class));
+    }
+
+    #[Route('/media', methods: ['POST'])]
+    public function upload(Request $request, Uploads $uploads, Catalog $catalog): JsonResponse
+    {
+        return new JsonResponse($catalog->image($uploads->store($request->files->get('file'))->id, $request), 201);
+    }
+
+    #[Route('/settings', methods: ['GET','PATCH'])]
+    public function configure(Request $request, Administration $admin, Catalog $catalog): JsonResponse
+    {
+        $view = $request->isMethod('GET') ? $admin->view($catalog->settings(), $request) : $admin->write('settings', $request, null);
+        return new JsonResponse($view);
+    }
+
+    #[Route('/{resource}', requirements: ['resource' => 'products|categories|delivery|content|orders|reviews'], methods: ['GET','POST'])]
+    public function collect(string $resource, Request $request, Administration $admin): JsonResponse
+    {
+        if ($request->isMethod('GET')) {
+            return new JsonResponse($admin->list($resource, $request));
+        }
+
+        return new JsonResponse($admin->write($resource, $request, null), 201);
+    }
+
+    #[Route('/{resource}/{id<\d+>}', requirements: ['resource' => 'products|categories|delivery|content|orders|reviews'], methods: ['GET','PATCH','DELETE'])]
+    public function manage(string $resource, int $id, Request $request, Administration $admin, Records $rows): JsonResponse
+    {
+        if ($request->isMethod('DELETE')) {
+            $admin->delete($resource, $id);
+            return new JsonResponse(null, 204);
+        }
+
+        $view = $request->isMethod('GET') ? $admin->view($rows->get($admin->type($resource), $id), $request) : $admin->write($resource, $request, $id);
+        return new JsonResponse($view);
+    }
+
+    #[Route('/orders/{id<\d+>}/transitions', methods: ['POST'])]
+    public function transition(int $id, Request $request, Orders $orders, Records $rows): JsonResponse
+    {
+        return new JsonResponse($orders->transition($rows->get(Purchase::class, $id), Input::read($request, 'transition', 'version')));
+    }
+
+    #[Route('/reviews/{id<\d+>}/moderation', methods: ['POST'])]
+    public function moderate(int $id, Request $request, Records $rows, Administration $admin): JsonResponse
+    {
+        $review = $rows->get(Review::class, $id);
+        $decision = Input::read($request, 'decision')->decision ?? null;
+
+        if (!in_array($decision, $admin->view($review, $request)->allowedDecisions, true)) {
+            Input::reject('decision');
+        }
+
+        $review->status = $decision === 'approve' ? 'approved' : 'rejected';
+        $rows->save($review);
+        return new JsonResponse($admin->view($review, $request));
+    }
+}
+

@@ -7,3 +7,4 @@ trait UpdatedAtAndByAccessorsTrait
     use UpdatedAtAccessorsTrait;
     use UpdatedByAccessorsTrait;
 }
+

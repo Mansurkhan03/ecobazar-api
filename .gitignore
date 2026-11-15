@@ -25,3 +25,10 @@
 !/docker/mailserver/dkim/
 !/docker/mailserver/dkim/.gitkeep
 !/docker/mailserver/init-dkim.sh
+/public/uploads/*
+/.env.compose
+
+###> php-cs-fixer/shim ###
+/.php-cs-fixer.php
+/.php-cs-fixer.cache
+###< php-cs-fixer/shim ###

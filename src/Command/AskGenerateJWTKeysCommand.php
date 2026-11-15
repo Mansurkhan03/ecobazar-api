@@ -6,7 +6,6 @@ namespace App\Command;
 
 use App\Command\Interfaces\GetOutputInterface;
 use App\Command\Traits\RunCommandTrait;
-use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -75,3 +74,4 @@ class AskGenerateJWTKeysCommand extends Command implements GetOutputInterface
         $this->runSystemCommandAndNotify('chmod 0644 config/jwt/private.pem');
     }
 }
+

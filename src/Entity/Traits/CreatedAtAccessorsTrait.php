@@ -18,3 +18,4 @@ trait CreatedAtAccessorsTrait
         return $this;
     }
 }
+

@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+umask 077
+destination=${1:?Supply a new backup directory}
+mkdir "$destination"
+destination=$(cd "$destination" && pwd)
+cd "$(dirname "$0")/.."
+bin/compose exec -T db sh -ec 'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb-dump -u "$MARIADB_USER" --single-transaction --quick --skip-lock-tables "$MARIADB_DATABASE"' > "$destination/database.sql"
+bin/compose exec -T php tar -C public/uploads -cf - . > "$destination/media.tar"
+(cd "$destination" && sha256sum database.sql media.tar > SHA256SUMS)

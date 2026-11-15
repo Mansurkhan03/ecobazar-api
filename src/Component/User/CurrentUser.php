@@ -54,3 +54,4 @@ class CurrentUser
         return $token;
     }
 }
+

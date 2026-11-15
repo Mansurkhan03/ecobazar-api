@@ -12,6 +12,9 @@ use App\Controller\Base\AbstractController;
 use App\Entity\Interfaces\DeletedAtSettableInterface;
 use Doctrine\ORM\QueryBuilder;
 
+use function class_implements;
+use function in_array;
+
 /**
  * Class uses for change all queries to database.
  *
@@ -65,13 +68,13 @@ class ReadExtension extends AbstractController implements QueryCollectionExtensi
         }
 
         switch ($resourceClass) {
-//            case Application::class:
-//                $this->joinEntityAndAddUser($queryBuilder, $rootTable, 'company');
-//                break;
-//
-//            case Company::class:
-//                $this->addUser($queryBuilder, $rootTable);
-//                break;
+            //            case Application::class:
+            //                $this->joinEntityAndAddUser($queryBuilder, $rootTable, 'company');
+            //                break;
+            //
+            //            case Company::class:
+            //                $this->addUser($queryBuilder, $rootTable);
+            //                break;
         }
     }
 
@@ -105,3 +108,4 @@ class ReadExtension extends AbstractController implements QueryCollectionExtensi
         return in_array($interfaceName, $this->resourceClassInterfaces, true);
     }
 }
+

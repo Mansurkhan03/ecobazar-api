@@ -2,25 +2,6 @@
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
-use ApiPlatform\Metadata\ApiResource;
-use ApiPlatform\Metadata\Delete;
-use ApiPlatform\Metadata\Get;
-use ApiPlatform\Metadata\GetCollection;
-use ApiPlatform\Metadata\Patch;
-use ApiPlatform\Metadata\Post;
-use ApiPlatform\OpenApi\Model\Operation;
-use App\Component\User\Dtos\RefreshTokenRequestDto;
-use App\Component\User\Dtos\TokensDto;
-use App\Controller\DeleteAction;
-use App\Controller\UserAboutMeAction;
-use App\Controller\UserAuthAction;
-use App\Controller\UserAuthByRefreshTokenAction;
-use App\Controller\UserChangePasswordAction;
-use App\Controller\UserCreateAction;
-use App\Controller\UserIsUniqueEmailAction;
 use App\Entity\Interfaces\CreatedAtSettableInterface;
 use App\Entity\Interfaces\DeletedAtSettableInterface;
 use App\Entity\Interfaces\DeletedBySettableInterface;
@@ -38,84 +19,9 @@ use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
-#[ApiResource(
-    operations: [
-        new GetCollection(
-            normalizationContext: ['groups' => ['users:read']],
-            security: "is_granted('ROLE_ADMIN')",
-        ),
-        new Get(
-            security: "object == user || is_granted('ROLE_ADMIN')",
-        ),
-        new Post(
-            controller: UserCreateAction::class,
-        ),
-        new Patch(
-            denormalizationContext: ['groups' => ['user:put:write']],
-            security: "object == user || is_granted('ROLE_ADMIN')",
-        ),
-        new Delete(
-            controller: DeleteAction::class,
-            security: "object == user || is_granted('ROLE_ADMIN')",
-        ),
-        new Post(
-            uriTemplate: 'users/about_me',
-            controller: UserAboutMeAction::class,
-            openapi: new Operation(
-                summary: 'Shows info about the authenticated user'
-            ),
-            denormalizationContext: ['groups' => ['user:empty:body']],
-            input: false,
-            name: 'aboutMe',
-        ),
-        new Post(
-            uriTemplate: 'users/auth',
-            controller: UserAuthAction::class,
-            openapi: new Operation(
-                summary: 'Authorization'
-            ),
-            output: TokensDto::class,
-            name: 'auth',
-        ),
-        new Post(
-            uriTemplate: 'users/auth/refreshToken',
-            controller: UserAuthByRefreshTokenAction::class,
-            openapi: new Operation(
-                summary: 'Authorization by refreshToken'
-            ),
-            input: RefreshTokenRequestDto::class,
-            output: TokensDto::class,
-            name: 'authByRefreshToken',
-        ),
-        new Post(
-            uriTemplate: 'users/is_unique_email',
-            controller: UserIsUniqueEmailAction::class,
-            openapi: new Operation(
-                summary: 'Checks email for uniqueness'
-            ),
-            denormalizationContext: ['groups' => ['user:isUniqueEmail:write']],
-            name: 'isUniqueEmail',
-        ),
-        new Patch(
-            uriTemplate: 'users/{id}/password',
-            controller: UserChangePasswordAction::class,
-            openapi: new Operation(
-                summary: 'Changes password'
-            ),
-            denormalizationContext: ['groups' => ['user:changePassword:write']],
-            security: "object == user || is_granted('ROLE_ADMIN')",
-            name: 'changePassword',
-        ),
-    ],
-    normalizationContext: ['groups' => ['user:read', 'users:read']],
-    denormalizationContext: ['groups' => ['user:write']],
-    extraProperties: [
-        'standard_put' => true,
-    ],
-)]
-#[ApiFilter(OrderFilter::class, properties: ['id', 'createdAt', 'updatedAt', 'email'])]
-#[ApiFilter(SearchFilter::class, properties: ['id' => 'exact', 'email' => 'partial'])]
-//#[UniqueEntity('email', message: 'This email is already used')]
+use function array_unique;
+use function in_array;
+
 #[ORM\Entity(repositoryClass: UserRepository::class)]
 class User implements
     UserInterface,
@@ -126,10 +32,14 @@ class User implements
     DeletedBySettableInterface,
     PasswordAuthenticatedUserInterface
 {
-//    use CreatedUpdatedDeletedAtAndByTrait;
     use CreatedAtAccessorsTrait;
     use UpdatedAtAndByAccessorsTrait;
     use DeletedAtAndByAccessorsTrait;
+    #[ORM\Column(length: 120, options: ['default' => ''])]
+    public string $name = '';
+
+    #[ORM\Column(options: ['default' => 0])]
+    public int $authVersion = 0;
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -137,7 +47,7 @@ class User implements
     #[Groups(['users:read'])]
     private ?int $id = null;
 
-    #[ORM\Column(type: 'string', length: 255)]
+    #[ORM\Column(type: 'string', length: 255, unique: true)]
     #[Assert\Email]
     #[Groups(['users:read', 'user:write', 'user:put:write', 'user:isUniqueEmail:write'])]
     private ?string $email = null;
@@ -208,7 +118,7 @@ class User implements
 
     public function getUserIdentifier(): string
     {
-        return (string)$this->getId();
+        return (string) $this->email;
     }
 
     public function addRole(string $role): self
@@ -261,3 +171,4 @@ class User implements
         return $this->deletedAt !== null;
     }
 }
+

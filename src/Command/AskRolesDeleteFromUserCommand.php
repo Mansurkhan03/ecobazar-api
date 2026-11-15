@@ -12,6 +12,8 @@ use Symfony\Component\Console\Question\Question;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Security\Core\User\UserInterface;
 
+use function in_array;
+
 #[AsCommand(
     name: 'ask:roles:delete-from-user',
     description: 'Deletes a role from the user',
@@ -67,3 +69,4 @@ class AskRolesDeleteFromUserCommand extends Command
         return in_array($roleName, $user->getRoles(), true);
     }
 }
+
