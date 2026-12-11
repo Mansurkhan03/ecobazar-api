@@ -2,6 +2,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 umask 077
+if [ ! -e .env ]; then
+  cp .env.example .env
+fi
 if [ ! -e .env.compose ]; then
   for name in DATABASE_PASSWORD APP_SECRET JWT_PASSPHRASE; do
     printf '%s=' "$name"

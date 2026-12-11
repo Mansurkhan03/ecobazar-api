@@ -32,3 +32,19 @@
 /.php-cs-fixer.php
 /.php-cs-fixer.cache
 ###< php-cs-fixer/shim ###
+
+# Private configuration and generated files
+.env
+.env.*
+!.env.example
+!.env.*.example
+.idea/
+node_modules/
+dist/
+var/
+vendor/
+config/jwt/*.pem
+public/uploads/*
+test-results/
+playwright-report/
+/docs/shopery.fig

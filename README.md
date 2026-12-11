@@ -1,6 +1,6 @@
 # Ecobazar API
 
-The PHP 8.5 backend for the independent Vue storefront and Admin panel. It derives from the GPL-3.0-or-later kadirov/api-starter-kit revision 3f9a30e577f44869e2b4033a00d950ea0edf4980. The upstream remote tracks the template. Configure your own origin when publishing. Keep the upstream copyright and license notices.
+The PHP 8.5 backend for the independent Vue storefront and Admin panel. It derives from the GPL-3.0-or-later kadirov/api-starter-kit revision 3f9a30e577f44869e2b4033a00d950ea0edf4980. The upstream remote tracks the template. The origin remote targets mansurkhan03/ecobazar-api. Keep the upstream copyright and license notices.
 
 ## Run locally
 
@@ -20,3 +20,14 @@ The provider registry discovers PaymentProvider implementations. Cash on deliver
 Run bin/test-commerce after local setup. It starts an isolated Compose project, migrates an empty MariaDB database, exercises the actual HTTP API, then removes the test project's volumes. Run bin/compose exec -T -u www-data php bin/console lint:container and composer audit before releases. See the [operations and recovery guide](docs/operations.md) for staging, backups and rollback.
 
 To include both live Vue clients, install each sibling frontend’s locked Node dependencies and run `SHOP_TEST_CLIENTS=1 CHROME_BIN=/usr/bin/google-chrome bin/test-commerce`. The suite also drills database and media restoration using isolated volumes.
+
+
+## Repository documentation and licensing
+
+The GPL-3.0-or-later declaration in composer.json and upstream notices are retained. LICENSE contains the GPL v3 text. The imported starter revision did not include a standalone LICENSE file.
+
+Shared project requirements are preserved in docs/project/index.md and docs/project/tech.md. The original implementation plans are in plans/. The sibling repositories are ecobazar-app and ecobazar-admin.
+
+The private local .env is created from .env.example by bin/setup-local. Existing local configuration is preserved. Generated credentials belong in .env.compose.
+
+The source design remains in the original workspace at ../docs/shopery.fig relative to this repository. It is 118 MB and is excluded from Git. For a separate checkout, place your own copy at docs/shopery.fig. See docs/project/README.md for the original location and checksum.
