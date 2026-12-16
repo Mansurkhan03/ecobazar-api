@@ -11,6 +11,16 @@ The PHP 8.5 backend for the independent Vue storefront and Admin panel. It deriv
 
 Use the pinned Composer lock on deployments. Do not run the template's ask:install, ask:deploy, or key replacement commands on a running shop.
 
+## Deploy to Render with Aiven MySQL
+
+Create a Render Docker Web Service from this repository. Use the root `Dockerfile` and set the health check path to `/api/health`. The container runs Doctrine migrations before Apache binds to `PORT` (default `10000`). Use a MySQL user with migration privileges.
+
+- Add Aiven's project CA certificate to Render Secret Files as `aiven-ca.pem` and set `MYSQL_SSL_CA=/etc/secrets/aiven-ca.pem`. Doctrine uses this CA to verify the MySQL server certificate.
+- Set `DATABASE_URL` to `mysql://USER:PASSWORD@HOST:PORT/DB?serverVersion=8.4.8`. Use your Aiven host, port, database, and actual MySQL 8 version. Percent-encode the username and password separately.
+- Set a production `APP_SECRET`. Upload existing production JWT keys as Render Secret Files and set `JWT_SECRET_KEY=/etc/secrets/jwt-private.pem`, `JWT_PUBLIC_KEY=/etc/secrets/jwt-public.pem`, and `JWT_PASSPHRASE`. For a new deployment, generate the key pair once and reuse it across deploys.
+- The image allows HTTPS origins under `*.netlify.app` by default. To restrict access to your storefront and admin sites, set `CORS_ALLOW_ORIGIN` to an anchored regex for their hostnames. Set `STOREFRONT_URL` and `PUBLIC_MEDIA_ORIGIN` to the public HTTPS storefront and API origins respectively. Set `SHOP_SECURE_COOKIES=1` and configure `SMTP_*` and `RECOVERY_FROM` for email delivery.
+- For durable product uploads, mount a persistent disk at `/var/www/html/public/uploads`.
+
 ## Contracts and checks
 
 The [domain rules](docs/domain.md), [storefront contract](docs/storefront-contract.md) and [Admin contract](docs/admin-contract.md) define the endpoints, field shapes and permitted writes. Amounts never use floating-point calculation. The order key and immutable quote identify a checkout attempt. Server-side transactions protect inventory, cart consumption and transitions. Changing configuration never overwrites an existing receipt. The API returns an empty catalog and zero analytics until records exist.
