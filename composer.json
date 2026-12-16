@@ -24,6 +24,7 @@
         "symfony/expression-language": "^8.1.9",
         "symfony/flex": "^2.12",
         "symfony/framework-bundle": "^8.1.11",
+        "symfony/mailer": "^8.1",
         "symfony/property-access": "^8.1.11",
         "symfony/property-info": "^8.1.11",
         "symfony/runtime": "^8.1.11",

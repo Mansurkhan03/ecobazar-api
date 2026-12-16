@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Shop;
 
+use App\Component\Purchase\OrderHistory;
 use App\Component\Shop\Accounts;
 use App\Component\Shop\Carts;
 use App\Component\Shop\Catalog;
@@ -198,6 +199,15 @@ final class CustomerController extends AbstractController
     public function quote(Request $request, Orders $orders): JsonResponse
     {
         return new JsonResponse($orders->quote($this->getUser(), Input::read($request, 'address', 'delivery', 'payment')));
+    }
+
+    #[Route('/orders', methods: ['GET'])]
+    public function listOrders(Request $request, OrderHistory $history): JsonResponse
+    {
+        $page = $request->query->getInt('page', 1);
+        $limit = $request->query->getInt('limit', 10);
+
+        return new JsonResponse($history->listOrders($this->getUser(), $page, $limit));
     }
 
     #[Route('/orders', methods: ['POST'])]

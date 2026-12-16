@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Component\Purchase;
+
+use App\Component\Core\ParameterGetter;
+use App\Component\Shop\Input;
+use App\Entity\Purchase;
+use App\Entity\User;
+use Doctrine\ORM\EntityManagerInterface;
+use stdClass;
+
+use function array_column;
+use function array_map;
+use function array_sum;
+use function gmdate;
+use function json_decode;
+use function rtrim;
+
+final readonly class OrderHistory
+{
+    public function __construct(private EntityManagerInterface $em, private ParameterGetter $parameters)
+    {
+    }
+
+    public function getTrackingUrl(Purchase $order): string
+    {
+        return rtrim($this->parameters->getString('shop.frontend'), '/') . '/#/orders/' . $order->id;
+    }
+
+    public function listOrders(User $user, int $page, int $limit): object
+    {
+        Input::number($page, 'page', 1);
+
+        if ($limit < 1 || $limit > 100) {
+            Input::reject('limit');
+        }
+
+        $query = $this->em->createQueryBuilder()->from(Purchase::class, 'p')
+            ->where('p.owner = :owner')->setParameter('owner', $user->getId());
+        $result = new stdClass();
+        $result->page = $page;
+        $result->limit = $limit;
+        $result->total = (int) $query->select('COUNT(p.id)')->getQuery()->getSingleScalarResult();
+        $orders = $query->select('p')->orderBy('p.placed', 'DESC')->addOrderBy('p.id', 'DESC')
+            ->setFirstResult(($page - 1) * $limit)->setMaxResults($limit)->getQuery()->getResult();
+        $result->items = array_map($this->summarize(...), $orders);
+
+        return $result;
+    }
+
+    private function summarize(Purchase $order): object
+    {
+        $item = new stdClass();
+        $item->id = $order->id;
+        $item->number = $order->reference;
+        $item->status = $order->status;
+        $item->total = $order->total;
+        $item->currency = $order->currency;
+        $item->itemsCount = array_sum(array_column(json_decode($order->itemsJson), 'quantity'));
+        $item->createdAt = gmdate('c', $order->placed);
+        $item->trackingUrl = $this->getTrackingUrl($order);
+
+        return $item;
+    }
+}
+

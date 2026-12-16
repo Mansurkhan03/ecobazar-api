@@ -40,6 +40,21 @@ def customer(tag,client=None):
     email=f'customer-{tag}@example.test'
     call('/auth/register','POST',{'email':email,'password':password},expected=201)
     return login(email,client)
+def mailbox(path):
+    command = compose + ['exec','-T','php','php','-r',
+                        'echo file_get_contents("http://mailpit:8025/api/v1/".$argv[1]);',path]
+    return json.loads(subprocess.check_output(command))
+
+def check_notifications(receipt, statuses):
+    messages = mailbox('messages')['messages']
+    matches = [m for m in messages if receipt['number'] in m['Subject']]
+    assert len(matches) == len(statuses)
+    for status in statuses:
+        entry = next(m for m in matches if m['Subject'].endswith(status))
+        assert [r['Address'] for r in entry['To']] == [f'customer-{tag}@example.test']
+        body = mailbox('message/'+entry['ID'])['Text']
+        assert all(value in body for value in (receipt['number'], status, receipt['trackingUrl']))
+
 owner=login(admin_email)
 assert 'ROLE_ADMIN' in call('/me',token=owner)['roles']
 def admin(path,method='GET',data=None,expected=200):
@@ -91,9 +106,19 @@ order=receipts[0]
 assert order['id']==receipts[1]['id'] and order['paymentStatus']=='pending'
 assert call('/products/'+str(pid))['stock']==1
 call('/orders/'+str(order['id']),token=other,expected=404)
+call('/orders',expected=401)
+assert call('/orders',token=other)=={'items':[], 'total':0, 'page':1, 'limit':10}
+call('/orders?limit=101',token=buyer,expected=422)
+summary=call('/orders?page=1&limit=1',token=buyer)['items'][0]
+assert summary['number']==order['reference']==order['number']
+assert summary['trackingUrl']==order['trackingUrl']=='http://127.0.0.1:18511/#/orders/'+str(order['id'])
+assert summary['itemsCount']==2 and summary['total']==47500 and summary['currency']=='UZS'
+assert summary['status']=='placed' and summary['createdAt'].endswith('+00:00')
+check_notifications(order, ['placed'])
 oid='/orders/'+str(order['id'])+'/transitions'
 for action in ['pack','ship','deliver']:
     order=admin(oid,'POST',{'version':order['version'],'transition':action})
+    check_notifications(order, ['placed'] if action=='pack' else ['placed','shipped'])
 assert order['paymentStatus']=='paid'
 metrics=admin('/analytics')
 assert metrics['revenue']==47500 and metrics['orders']==1 and metrics['units']==2
@@ -121,6 +146,19 @@ path='/orders/'+str(winner['id'])+'/transitions'
 admin(path,'POST',action)
 admin(path,'POST',action,409)
 assert call('/products/'+str(pid))['stock']==1 and admin('/analytics')['revenue']==47500
+# A second order belonging to the buyer makes pagination deterministic.
+call('/cart/items/'+str(pid),'PUT',{'quantity':1},buyer)
+second=place(buyer,quote(buyer),secrets.token_hex(10))
+admin('/orders/'+str(second['id'])+'/transitions','POST',{'transition':'cancel','version':second['version']})
+history=call('/orders',token=buyer)
+assert history['items'][0]['id']==second['id'] and history['items'][-1]['id']==order['id']
+assert history['total']==len(history['items'])
+for page,item in enumerate(history['items'],1):
+    result=call(f'/orders?limit=1&page={page}',token=buyer)
+    assert result=={'page':page,'limit':1,'total':history['total'],'items':[item]}
+assert call('/orders?limit=1&page=5',token=buyer)['items']==[]
+assert not {o['id'] for o in call('/orders',token=other)['items']}.intersection(o['id'] for o in history['items'])
+print('Verified order history, customer isolation, placement and shipment emails.')
 admin('/products/'+str(pid),'PATCH',{'published':False})
 call('/products/'+str(pid),expected=404)
 assert call('/orders/'+str(order['id']),token=buyer)['items'][0]['price']==21500
@@ -130,10 +168,6 @@ print('Verified permissions, guest merge, moderation, UZS quotes, concurrent ret
 
 email='customer-'+tag+'b@example.test'
 call('/auth/recover','POST',{'email':email},expected=202)
-def mailbox(path):
-    command = compose + ['exec','-T','php','php','-r',
-                        'echo file_get_contents("http://mailpit:8025/api/v1/".$argv[1]);',path]
-    return json.loads(subprocess.check_output(command))
 messages = mailbox('messages')['messages']
 entry = next(m for m in messages if m['To'][0]['Address']==email)
 token = re.search(r'token=([a-f0-9]{64})', mailbox('message/'+entry['ID'])['Text']).group(1)

@@ -14,7 +14,7 @@
 /cart: {get: []}
 '/cart/items/{id}': {put: [quantity]}
 /checkout/quote: {post: [address, delivery, payment]}
-/orders: {post: [quoteId]}
+/orders: {get: [], post: [quoteId]}
 '/orders/{id}': {get: []}
 '/content/{slug}': {get: []}
 /admin/analytics: {get: []}

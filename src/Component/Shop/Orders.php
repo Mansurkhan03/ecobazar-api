@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Component\Shop;
 
 use App\Component\Payment\Providers;
+use App\Component\Purchase\OrderHistory;
+use App\Component\Purchase\OrderStatusChanged;
 use App\Entity\Delivery;
 use App\Entity\Product;
 use App\Entity\Purchase;
@@ -26,7 +28,7 @@ use function time;
 
 final readonly class Orders
 {
-    public function __construct(private Catalog $catalog, private Records $rows, private Carts $carts, private Providers $providers)
+    public function __construct(private Catalog $catalog, private Records $rows, private Carts $carts, private Providers $providers, private OrderHistory $history, private Transactions $transactions)
     {
     }
 
@@ -183,14 +185,26 @@ final readonly class Orders
             $this->rows->remove($line);
         }
 
-        $this->rows->save($order);
+        $this->saveOrder($order);
+
         return $this->view($order);
+    }
+
+    private function saveOrder(Purchase $order): void
+    {
+        $this->rows->save($order);
+
+        if ($order->status === 'placed' || $order->status === 'shipped') {
+            $this->transactions->afterCommit(new OrderStatusChanged($order->customerEmail, $order->reference, $order->status, $this->history->getTrackingUrl($order)));
+        }
     }
 
     public function view(Purchase $order): object
     {
         $view = (object) get_object_vars($order);
         unset($view->owner, $view->quoteId, $view->requestKey, $view->itemsJson);
+        $view->number = $order->reference;
+        $view->trackingUrl = $this->history->getTrackingUrl($order);
         $view->items = json_decode($order->itemsJson);
         $view->allowedTransitions = match ($order->status) {
             'placed' => ['pack', 'cancel'],
@@ -229,7 +243,8 @@ final readonly class Orders
         }
 
         $order->version++;
-        $this->rows->save($order);
+        $this->saveOrder($order);
+
         return $this->view($order);
     }
 }

@@ -6,15 +6,25 @@ namespace App\Component\Shop;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 use function str_starts_with;
 
 final readonly class Transactions
 {
-    public function __construct(private EntityManagerInterface $em)
+    public function __construct(private EntityManagerInterface $em, private RequestStack $requests, private EventDispatcherInterface $events)
     {
+    }
+
+    public function afterCommit(object $event): void
+    {
+        $request = $this->requests->getMainRequest();
+        $pending = $request->attributes->get('_shop_events', []);
+        $pending[] = $event;
+        $request->attributes->set('_shop_events', $pending);
     }
 
     #[AsEventListener(priority: 12)]
@@ -48,6 +58,12 @@ final readonly class Transactions
 
         $this->em->flush();
         $connection->commit();
+        $attributes = $event->getRequest()->attributes;
+        $attributes->remove('_shop_write');
+
+        foreach ($attributes->get('_shop_events', []) as $pending) {
+            $this->events->dispatch($pending);
+        }
     }
 }
 
