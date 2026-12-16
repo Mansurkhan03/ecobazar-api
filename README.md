@@ -17,7 +17,10 @@ Create a Render Docker Web Service from this repository. Use the root `Dockerfil
 
 - Add Aiven's project CA certificate to Render Secret Files as `aiven-ca.pem` and set `MYSQL_SSL_CA=/etc/secrets/aiven-ca.pem`. Doctrine uses this CA to verify the MySQL server certificate.
 - Set `DATABASE_URL` to `mysql://USER:PASSWORD@HOST:PORT/DB?serverVersion=8.4.8`. Use your Aiven host, port, database, and actual MySQL 8 version. Percent-encode the username and password separately.
-- Set a production `APP_SECRET`. Upload existing production JWT keys as Render Secret Files and set `JWT_SECRET_KEY=/etc/secrets/jwt-private.pem`, `JWT_PUBLIC_KEY=/etc/secrets/jwt-public.pem`, and `JWT_PASSPHRASE`. For a new deployment, generate the key pair once and reuse it across deploys.
+- Set a production `APP_SECRET`. Upload existing production JWT keys as Render Secret Files and set `JWT_SECRET_KEY=/etc/secrets/jwt-private.pem`, `JWT_PUBLIC_KEY=/etc/secrets/jwt-public.pem`, and `JWT_PASSPHRASE`.
+- When both JWT key settings are omitted, the image generates a private key pair at startup under `config/jwt`. Use Render Secret Files for stable keys across deploys or replicas. Startup checks that the configured pair can sign and verify a token before accepting traffic.
+- For one-time owner provisioning, set `ECOBAZAR_BOOTSTRAP_ADMIN_EMAIL` and `ECOBAZAR_BOOTSTRAP_ADMIN_PASSWORD` in Render. Use a password of 8–72 bytes and remove both variables after verifying sign-in. Bootstrap verifies an existing administrator with those credentials without changing their account. You can also run `php bin/console shop:create-admin owner@example.com` interactively in a Render shell.
+- On Render startup, an empty product table is populated with two clearly labeled sample products. Set `ECOBAZAR_SEED_EMPTY_CATALOG=0` to opt out.
 - The image allows HTTPS origins under `*.netlify.app` by default. To restrict access to your storefront and admin sites, set `CORS_ALLOW_ORIGIN` to an anchored regex for their hostnames. Set `STOREFRONT_URL` and `PUBLIC_MEDIA_ORIGIN` to the public HTTPS storefront and API origins respectively. Set `SHOP_SECURE_COOKIES=1` and configure `SMTP_*` and `RECOVERY_FROM` for email delivery.
 - For durable product uploads, mount a persistent disk at `/var/www/html/public/uploads`.
 
