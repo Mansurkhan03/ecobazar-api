@@ -56,6 +56,8 @@ final readonly class OrderHistory
         $item->id = $order->id;
         $item->number = $order->reference;
         $item->status = $order->status;
+        $item->payment = $order->payment;
+        $item->paymentStatus = $order->paymentStatus;
         $item->total = $order->total;
         $item->currency = $order->currency;
         $item->itemsCount = array_sum(array_column(json_decode($order->itemsJson), 'quantity'));

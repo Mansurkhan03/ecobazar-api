@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Component\Shop;
 
+use App\Component\Payment\PaymePaymentProvider;
 use App\Component\Payment\Providers;
+use App\Component\PaymentTransaction\Ledger;
 use App\Component\Purchase\OrderHistory;
 use App\Component\Purchase\OrderStatusChanged;
 use App\Entity\Delivery;
@@ -28,7 +30,7 @@ use function time;
 
 final readonly class Orders
 {
-    public function __construct(private Catalog $catalog, private Records $rows, private Carts $carts, private Providers $providers, private OrderHistory $history, private Transactions $transactions)
+    public function __construct(private Catalog $catalog, private Records $rows, private Carts $carts, private Providers $providers, private OrderHistory $history, private Transactions $transactions, private PaymePaymentProvider $payme, private Ledger $ledger)
     {
     }
 
@@ -91,7 +93,7 @@ final readonly class Orders
             throw new ConflictHttpException('Order total exceeds the supported maximum.');
         }
 
-        $result->payments = $this->providers->list($this->catalog->settings()->paymentMethods);
+        $result->payments = $this->providers->list($result->currency, $result->total, $this->catalog->settings()->paymentMethods);
 
         foreach ($result->payments as $option) {
             if ($option->id === $payment) {
@@ -213,7 +215,42 @@ final readonly class Orders
             default => [],
         };
 
+        if ($order->payment === 'payme') {
+            $view->paymentUrl = $this->payme->getPaymentUrl($order);
+            $view->paymentTestMode = $this->payme->isTestMode();
+            $view->allowedTransitions = match ($order->status) {
+                'placed' => $order->paymentStatus === 'paid' ? ['pack'] : ($this->ledger->getActive($order) === null ? ['cancel'] : []),
+                'packing' => ['ship'],
+                'shipped' => ['deliver'],
+                default => [],
+            };
+        }
+
         return $view;
+    }
+
+    public function confirmPayment(Purchase $order, int $collected): void
+    {
+        $order->paymentStatus = 'paid';
+        $order->collected = $collected;
+        $order->version++;
+        $this->rows->save($order);
+        $this->transactions->afterCommit(new OrderStatusChanged($order->customerEmail, $order->reference, 'paid', $this->history->getTrackingUrl($order)));
+    }
+
+    public function cancel(Purchase $order, bool $refund = false): void
+    {
+        foreach (json_decode($order->itemsJson) as $item) {
+            $product = $this->rows->get(Product::class, $item->id);
+            $product->stock += $item->quantity;
+            $this->rows->save($product);
+        }
+
+        $order->status = 'cancelled';
+        $order->paymentStatus = $refund ? 'refunded' : 'cancelled';
+        $order->collected = 0;
+        $order->version++;
+        $this->rows->save($order);
     }
 
     public function transition(Purchase $order, object $input): object
@@ -224,19 +261,15 @@ final readonly class Orders
             throw new ConflictHttpException('Order state changed.');
         }
 
-        $order->status = match ($action) {
-            'pack' => 'packing', 'ship' => 'shipped', 'deliver' => 'delivered', 'cancel' => 'cancelled'
-        };
-
         if ($action === 'cancel') {
-            foreach (json_decode($order->itemsJson) as $item) {
-                $p = $this->rows->get(Product::class, $item->id);
-                $p->stock += $item->quantity;
-                $this->rows->save($p);
-            }
+            $this->cancel($order);
 
-            $order->paymentStatus = 'cancelled';
+            return $this->view($order);
         }
+
+        $order->status = match ($action) {
+            'pack' => 'packing', 'ship' => 'shipped', 'deliver' => 'delivered'
+        };
 
         if ($action === 'deliver') {
             $this->providers->get($order->payment)->handleDelivery($order);

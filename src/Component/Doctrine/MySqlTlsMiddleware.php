@@ -25,7 +25,7 @@ final readonly class MySqlTlsMiddleware implements Middleware
             return $driver;
         }
 
-        return new class($driver, $this->caFile) extends AbstractDriverMiddleware {
+        return new class ($driver, $this->caFile) extends AbstractDriverMiddleware {
             public function __construct(Driver $driver, private readonly string $caFile)
             {
                 parent::__construct($driver);

@@ -8,3 +8,5 @@ Persisted fields: id, currency, storeName, contactEmail, contactPhone, paymentMe
 Currency is an optional ISO 4217 override. Empty uses SHOP_CURRENCY, default UZS.
 
 GET /api/settings returns storeName, contactEmail, contactPhone and effective currency. The customer checkout quote supplies eligible payment methods.
+
+Payme is available for UZS when configured. Use the settings selector to activate it alongside cash. Credentials never belong in StoreSettings.

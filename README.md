@@ -28,7 +28,7 @@ Create a Render Docker Web Service from this repository. Use the root `Dockerfil
 
 The [domain rules](docs/domain.md), [storefront contract](docs/storefront-contract.md) and [Admin contract](docs/admin-contract.md) define the endpoints, field shapes and permitted writes. Amounts never use floating-point calculation. The order key and immutable quote identify a checkout attempt. Server-side transactions protect inventory, cart consumption and transitions. Changing configuration never overwrites an existing receipt. The API returns an empty catalog and zero analytics until records exist.
 
-The provider registry discovers PaymentProvider implementations. Cash on delivery is the initial active provider. A future Payme or Click integration must add provider transport, callback authentication, duplicate-event handling and order/amount/currency reconciliation before being enabled. No gateway credentials are needed for COD.
+The provider registry discovers PaymentProvider implementations. Cash on delivery is the initial active provider. For UZS online checkout, see [Payme configuration and ledger](docs/payment_transaction.md). No gateway credentials are needed for COD.
 
 Run bin/test-commerce after local setup. It starts an isolated Compose project, migrates an empty MariaDB database, exercises the actual HTTP API, then removes the test project's volumes. Run bin/compose exec -T -u www-data php bin/console lint:container and composer audit before releases. See the [operations and recovery guide](docs/operations.md) for staging, backups and rollback.
 

@@ -26,3 +26,5 @@ On staging use the real API and provider test environment. Exercise registration
 The storefront follows the fourth Shopery homepage (Figma frame 500:1101), including its Best Deal section (521:988). Static design assets and Poppins are served locally. Set VITE_DEAL_END to an ISO timestamp with timezone to display a countdown for an active promotion. Live catalog images, prices, and availability come from the API.
 
 GET /orders?page=1&limit=10 returns the signed-in customer's orders newest first. See [purchase summaries and notification links](purchase.md). The storefront account history is at /#/account/orders. A detail link opens /#/orders/{id} after sign-in.
+
+Pending Payme orders include paymentUrl and paymentTestMode. Order summaries include payment and paymentStatus. Refresh GET /orders/{id} on return.

@@ -16,12 +16,12 @@ final readonly class Providers
     {
     }
 
-    public function list(?array $enabled = null): array
+    public function list(string $currency, int $total, ?array $enabled = null): array
     {
         $options = [];
 
         foreach ($this->providers as $provider) {
-            if ($enabled === null || in_array($provider->getCode(), $enabled, true)) {
+            if ($provider->isAvailable($currency, $total) && ($enabled === null || in_array($provider->getCode(), $enabled, true))) {
                 $option = new stdClass();
                 $option->id = $provider->getCode();
                 $option->name = $provider->getName();

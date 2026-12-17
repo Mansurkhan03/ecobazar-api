@@ -30,3 +30,5 @@ Run npm run check and npm test. Install Chromium with npx playwright install chr
 For staging, provision Admin and ordinary test accounts, deploy a compatible API and both frontend artifacts, and verify direct protected calls return 401/403 for unauthorized callers. Create a category and product, change images and unpublish it. Check public catalog and direct product visibility. Moderate a review and inspect the public rating. Change a delivery fee during checkout and require reconfirmation while preserving a past receipt. Compare dashboard totals with known orders including cancellations/refunds. Verify settings and published policies from the storefront. Capture deployment versions and promote the tested bundle. If a release fails, restore the previous bundle against its matching API.
 
 Order lists and detail display number, an alias of reference. The ship transition from packing triggers the customer shipment email after commit.
+
+GET /admin/orders/{id} includes transactions with the ledger fields in [payment transactions](payment_transaction.md). Use allowedTransitions to gate fulfillment.

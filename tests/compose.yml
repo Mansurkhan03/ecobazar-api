@@ -8,6 +8,10 @@ services:
     environment:
       APP_ENV: dev
       METRICS_TOKEN: isolated-test-token
+      PAYME_MERCHANT_ID: sandbox-shop
+      PAYME_MERCHANT_KEY: isolated-payme-test-key
+      PAYME_TEST_MODE: "1"
+      PAYME_CHECKOUT_URL: ""
       METRICS_FILE: /tmp/checkout-metrics.json
       DATABASE_URL: "mysql://ecobazar:${DATABASE_PASSWORD}@db:3306/ecobazar_api"
       SHOP_CURRENCY: UZS
