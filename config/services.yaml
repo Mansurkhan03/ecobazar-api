@@ -4,6 +4,10 @@
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
+    payme.id: "%env(default::PAYME_MERCHANT_ID)%"
+    payme.key: "%env(default::PAYME_MERCHANT_KEY)%"
+    payme.url: "%env(default::PAYME_CHECKOUT_URL)%"
+    payme.test: "%env(default::PAYME_TEST_MODE)%"
     shop.metrics_token: "%env(default::METRICS_TOKEN)%"
     shop.metrics_path: "%env(default:shop.metrics_default:METRICS_FILE)%"
     shop.metrics_default: "%kernel.project_dir%/var/checkout-metrics.json"

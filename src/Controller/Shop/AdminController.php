@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller\Shop;
 
 use App\Component\Media\Uploads;
+use App\Component\PaymentTransaction\Ledger;
 use App\Component\Shop\{Administration, Analytics, Catalog, Input, Orders, Records};
 use App\Controller\Base\AbstractController;
 use App\Entity\{Category, Purchase, Review};
@@ -57,7 +58,7 @@ final class AdminController extends AbstractController
     }
 
     #[Route('/{resource}/{id<\d+>}', requirements: ['resource' => 'products|categories|delivery|content|orders|reviews'], methods: ['GET','PATCH','DELETE'])]
-    public function manage(string $resource, int $id, Request $request, Administration $admin, Records $rows): JsonResponse
+    public function manage(string $resource, int $id, Request $request, Administration $admin, Records $rows, Ledger $ledger): JsonResponse
     {
         if ($request->isMethod('DELETE')) {
             $admin->delete($resource, $id);
@@ -65,6 +66,11 @@ final class AdminController extends AbstractController
         }
 
         $view = $request->isMethod('GET') ? $admin->view($rows->get($admin->type($resource), $id), $request) : $admin->write($resource, $request, $id);
+
+        if ($resource === 'orders') {
+            $view->transactions = $ledger->getHistory($id);
+        }
+
         return new JsonResponse($view);
     }
 

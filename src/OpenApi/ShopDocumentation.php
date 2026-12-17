@@ -64,14 +64,15 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
             $parameters[] = new Parameter('Idempotency-Key', 'header', required: true, schema: ['type' => 'string']);
         }
 
+        $webhook = $path === '/payments/payme/webhook';
         $operation = new Operation(
-            tags: [str_starts_with($path, '/admin/') ? 'Administration' : 'Storefront'],
-            summary: strtoupper($method) . ' ' . $path,
+            tags: $webhook ? ['Payme'] : [str_starts_with($path, '/admin/') ? 'Administration' : 'Storefront'],
+            summary: $webhook ? 'Merchant JSON-RPC with HTTP Basic authentication (Paycom)' : strtoupper($method) . ' ' . $path,
             parameters: $parameters,
             requestBody: $fields === [] ? null : $this->describeBody($fields),
         );
 
-        return $operation->addResponse(new Response(description: 'See the storefront and Admin contracts for response fields and status codes.'));
+        return $operation->addResponse(new Response(description: $webhook ? 'JSON-RPC result or error. See docs/payment_transaction.md.' : 'See the storefront and Admin contracts for response fields and status codes.'));
     }
 
     private function describeBody(array $fields): RequestBody
@@ -80,6 +81,8 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
 
         foreach ($fields as $field) {
             $properties[$field] = match ($field) {
+                'id' => ['oneOf' => [['type' => 'integer'], ['type' => 'string']]],
+                'params' => ['type' => 'object'],
                 'rating', 'quantity', 'delivery', 'quoteId', 'version', 'categoryId', 'price', 'stock', 'fee' => ['type' => 'integer'],
                 'visible', 'published', 'enabled' => ['type' => 'boolean'],
                 'file' => ['type' => 'string', 'format' => 'binary'],

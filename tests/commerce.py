@@ -1,4 +1,5 @@
 """Run against an isolated local test stack. Creates unique fixtures."""
+from payme import verify_payme
 import base64
 import concurrent.futures
 import http.cookiejar
@@ -70,7 +71,7 @@ def admin(path,method='GET',data=None,expected=200):
 call('/admin/settings',expected=401)
 settings=admin('/settings')
 assert settings['currency']=='UZS' and settings['paymentMethods']==['cash']
-assert settings['availablePaymentMethods']==[{'id':'cash','name':'Cash on delivery'}]
+assert settings['availablePaymentMethods']==[{'id':'cash','name':'Cash on delivery'},{'id':'payme','name':'Payme'}]
 category=admin('/categories','POST',{'name':'Fruit '+tag,'visible':True},201)
 product=admin('/products','POST',{'name':'Apples '+tag,'categoryId':category['id'],'description':'Fresh','currency':'UZS','price':21500,'stock':3,'unit':'kg','published':True},201)
 pid=product['id']
@@ -167,6 +168,7 @@ for page,item in enumerate(history['items'],1):
 assert call('/orders?limit=1&page=5',token=buyer)['items']==[]
 assert not {o['id'] for o in call('/orders',token=other)['items']}.intersection(o['id'] for o in history['items'])
 print('Verified order history, customer isolation, placement and shipment emails.')
+verify_payme(call, admin, buyer, pid, delivery, place, check_notifications)
 admin('/products/'+str(pid),'PATCH',{'published':False})
 call('/products/'+str(pid),expected=404)
 assert call('/orders/'+str(order['id']),token=buyer)['items'][0]['price']==21500
@@ -186,6 +188,8 @@ call('/me',token=other,expected=401)
 assert call('/auth/login','POST',{'email':email,'password':reset['password']})['token']
 admin('/settings','PATCH',{'currency':'EUR'})
 assert call('/settings')['currency']=='EUR'
+assert [m['id'] for m in admin('/settings')['availablePaymentMethods']] == ['cash']
+admin('/settings','PATCH',{'paymentMethods':['cash','payme']},422)
 assert call('/products')['items']==[]
 assert admin('/orders/'+str(order['id']))['currency']=='UZS'
 admin('/settings','PATCH',{'currency':'UZS'})

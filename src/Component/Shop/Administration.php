@@ -66,7 +66,7 @@ final readonly class Administration
         }
 
         if ($row instanceof StoreSettings) {
-            $view->availablePaymentMethods = $this->providers->list();
+            $view->availablePaymentMethods = $this->providers->list($this->catalog->currency(), 1);
             $view->currency = $this->catalog->currency();
         }
 
@@ -128,6 +128,14 @@ final readonly class Administration
             }
 
             $row->$field = $this->validate($field, $input->$field ?? null);
+        }
+
+        if ($row instanceof StoreSettings) {
+            foreach ($row->paymentMethods as $code) {
+                if (!$this->providers->get($code)->isAvailable($row->currency ?: $this->catalog->currency(), 1)) {
+                    Input::reject('paymentMethods');
+                }
+            }
         }
 
         if (($row instanceof Product || $row instanceof Delivery) && $row->currency !== $this->catalog->currency()) {

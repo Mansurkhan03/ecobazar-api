@@ -48,3 +48,4 @@ public/uploads/*
 test-results/
 playwright-report/
 /docs/shopery.fig
+/tests/__pycache__/

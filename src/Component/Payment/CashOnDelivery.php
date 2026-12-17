@@ -15,6 +15,11 @@ final class CashOnDelivery implements PaymentProvider
         return 'cash';
     }
 
+    public function isAvailable(string $currency, int $total): bool
+    {
+        return true;
+    }
+
     public function getName(): string
     {
         return 'Cash on delivery';

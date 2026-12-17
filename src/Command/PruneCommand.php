@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Command;
 
 use App\Component\Core\ParameterGetter;
+use App\Component\Shop\Orders;
 use App\Component\Shop\Records;
 use App\Entity\Media;
 use App\Entity\Product;
+use App\Entity\Purchase;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -23,9 +25,20 @@ use function unlink;
 #[AsCommand(name: 'shop:prune', description: 'Prune expired checkout data and unused media')]
 final class PruneCommand extends Command
 {
-    public function __construct(private readonly Connection $db, private readonly Records $rows, private readonly ParameterGetter $params)
+    public function __construct(private readonly Connection $db, private readonly Records $rows, private readonly ParameterGetter $params, private readonly Orders $orders)
     {
         parent::__construct();
+    }
+
+    private function releaseExpiredOrders(): void
+    {
+        $now = time();
+        $this->db->executeStatement('UPDATE shop_payment_transaction SET state = -1, reason = 4, cancel_time_ms = ? WHERE provider = ? AND state = 1 AND provider_time_ms <= ?', [$now * 1000, 'payme', ($now - 43200) * 1000]);
+        $expired = $this->db->fetchFirstColumn('SELECT id FROM shop_purchase p WHERE payment = ? AND payment_status = ? AND status = ? AND placed <= ? AND NOT EXISTS (SELECT 1 FROM shop_payment_transaction t WHERE t.purchase_id = p.id AND t.state = 1)', ['payme', 'pending', 'placed', $now - 43200]);
+
+        foreach ($expired as $id) {
+            $this->orders->cancel($this->rows->get(Purchase::class, (int) $id));
+        }
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -34,6 +47,7 @@ final class PruneCommand extends Command
             $this->db->fetchOne('SELECT id FROM shop_write_lock WHERE id = 1 FOR UPDATE');
             $this->db->executeStatement('DELETE FROM shop_recovery WHERE expires < ?', [time()]);
             $this->db->executeStatement('DELETE FROM shop_quote WHERE expires < ? AND NOT EXISTS (SELECT 1 FROM shop_purchase p WHERE p.quote_id = shop_quote.id)', [time()]);
+            $this->releaseExpiredOrders();
             $used = [];
 
             foreach ($this->rows->list(Product::class) as $product) {
