@@ -38,7 +38,7 @@ final readonly class PaymePaymentProvider implements PaymentProvider
 
     private function getEndpoint(): string
     {
-        return $this->isTestMode() ? 'https://checkout.test.paycom.uz' : 'https://checkout.paycom.uz';
+        return $this->isTestMode() ? 'https://test.paycom.uz' : 'https://checkout.paycom.uz';
     }
 
     public function isAvailable(string $currency, int $total): bool
