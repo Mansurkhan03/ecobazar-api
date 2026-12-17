@@ -213,7 +213,7 @@ final class CustomerController extends AbstractController
         return new JsonResponse($history->listOrders($this->getUser(), $page, $limit));
     }
 
-    #[Route('/orders', methods: ['POST'])]
+    #[Route('/orders', defaults: ['_shop_row_locks' => true], methods: ['POST'])]
     public function placeOrder(Request $request, Orders $orders): JsonResponse
     {
         $input = Input::read($request, 'quoteId', 'promoCode');

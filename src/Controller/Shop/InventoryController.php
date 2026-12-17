@@ -7,6 +7,7 @@ namespace App\Controller\Shop;
 use App\Component\ProductVariant\Inventory;
 use App\Component\Shop\Input;
 use App\Component\Shop\Records;
+use App\Component\Shop\Transactions;
 use App\Controller\Base\AbstractController;
 use App\Entity\InventoryMovement;
 use App\Entity\Product;
@@ -50,9 +51,10 @@ final class InventoryController extends AbstractController
         return new JsonResponse($inventory->write($rows->get(Product::class, $v->productId), Input::read($request, ...self::FIELDS), $v));
     }
 
-    #[Route('/variants/{id<\d+>}/adjust-stock', methods: ['POST'])]
-    public function adjust(int $id, Request $request, Inventory $inventory, Records $rows): JsonResponse
+    #[Route('/variants/{id<\d+>}/adjust-stock', defaults: ['_shop_row_locks' => true], methods: ['POST'])]
+    public function adjust(int $id, Request $request, Inventory $inventory, Records $rows, Transactions $transactions): JsonResponse
     {
+        $transactions->lockInventory([$id]);
         $v = $rows->get(ProductVariant::class, $id);
         $data = Input::read($request, 'quantityDelta', 'reason', 'note');
         $inventory->adjust(

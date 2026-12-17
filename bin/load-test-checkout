@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source_dir=$PWD
+work=$(mktemp -d /tmp/ecobazar-load-XXXXXXXX)
+export COMPOSE_PROJECT_NAME=$(basename "$work" | tr '[:upper:]' '[:lower:]')
+export COMPOSE_FILE=docker-compose.yml:tests/compose.yml:load.yml
+export DOCKER_NGINX_PORT=0
+cleanup() {
+    cd "$work"
+    if [[ -f load.yml ]]; then
+        bin/compose --profile mail down -v --remove-orphans
+    fi
+    cd "$source_dir"
+    rm -rf -- "$work"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+echo "Isolated project $COMPOSE_PROJECT_NAME"
+case "$#:${1:-}" in
+    0:) git ls-files -z | tar --null -T - -cf - | tar -C "$work" -xf - ;;
+    1:--baseline) git archive 3a8e3452a8db940101bc408f68f91f97617cadb1 | tar -C "$work" -xf - ;;
+    *) echo 'Usage: bin/load-test-checkout [--baseline]' >&2; exit 2 ;;
+esac
+cp -a vendor "$work/"
+test "$(realpath "$work/vendor/doctrine/dbal/src/Connection.php")" = "$work/vendor/doctrine/dbal/src/Connection.php"
+cd "$work"
+chmod 711 .
+bin/setup-local
+chmod 644 .env
+sed -i 's/rate=10r\/m/rate=1000r\/s/' docker/nginx/default.conf
+printf '[www]\npm = static\npm.max_children = 30\n' > load.conf
+cat >load.yml <<'YAML'
+services:
+  php:
+    environment:
+      APP_DEBUG: "0"
+    volumes:
+      - ./load.conf:/usr/local/etc/php-fpm.d/zz-load.conf:ro
+      - load_cache:/var/www/html/var
+      - load_keys:/var/www/html/config/jwt
+volumes:
+  load_cache:
+  load_keys:
+YAML
+# Time only explicit locking SELECTs in the disposable dependency copy.
+python3 - <<'PY'
+from pathlib import Path
+p = Path('vendor/doctrine/dbal/src/Connection.php')
+s = p.read_text()
+start = s.index('    public function executeQuery(')
+end = s.index('): Result {', start) + len('): Result {')
+wrapper = s[start:end] + """
+        $start = hrtime(true);
+        try {
+            return $this->timedQuery($sql, $params, $types, $qcp);
+        } finally {
+            if (preg_match('/FOR UPDATE|LOCK IN SHARE MODE/i', $sql)) {
+                self::$loadNs += hrtime(true) - $start;
+                header('X-Load-Ns: ' . self::$loadNs);
+            }
+        }
+    }
+    private static int $loadNs = 0;
+
+"""
+p.write_text(s[:start] + wrapper + s[start:].replace('public function executeQuery(', 'private function timedQuery(', 1))
+PY
+bin/compose --profile mail up -d --wait
+bin/compose exec -T php chown www-data:www-data var config/jwt public/uploads
+console() { bin/compose exec -T -u www-data php bin/console "$@"; }
+console lexik:jwt:generate-keypair
+console doctrine:migrations:migrate -n
+python3 -E "$source_dir/tests/load_checkout.py"

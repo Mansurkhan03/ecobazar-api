@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace App\Component\Shop;
 
 use Doctrine\ORM\EntityManagerInterface;
+use RuntimeException;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
+use function array_unique;
+use function in_array;
+use function sort;
 use function str_starts_with;
 
 final readonly class Transactions
@@ -37,9 +41,63 @@ final readonly class Transactions
         }
 
         $connection = $this->em->getConnection();
+        $parallel = $request->attributes->get('_shop_row_locks') === true;
+
+        if ($parallel) {
+            $connection->executeStatement('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+        }
+
         $connection->beginTransaction();
         $request->attributes->set('_shop_write', true);
-        $connection->executeQuery('SELECT id FROM shop_write_lock WHERE id = 1 FOR UPDATE')->fetchOne();
+        $mode = $parallel ? 'LOCK IN SHARE MODE' : 'FOR UPDATE';
+
+        if ($connection->fetchOne('SELECT id FROM shop_write_lock WHERE id = 1 ' . $mode) === false) {
+            throw new RuntimeException('Missing shop coordination row.');
+        }
+    }
+
+    public function lockCustomer(int $id): void
+    {
+        $this->em->getConnection()->fetchOne('SELECT id FROM user WHERE id = ? FOR UPDATE', [$id]);
+    }
+
+    public function lockCheckout(int $owner, ?int $promoId): void
+    {
+        $connection = $this->em->getConnection();
+        $ids = $connection->fetchFirstColumn('SELECT variant_id FROM shop_cart_line WHERE owner = ? ORDER BY variant_id ASC', ['u:' . $owner]);
+        $this->lockInventory($ids);
+
+        if ($promoId !== null) {
+            $connection->fetchOne('SELECT id FROM shop_promo_code WHERE id = ? FOR UPDATE', [$promoId]);
+        }
+    }
+
+    public function lockInventory(array $variantIds): void
+    {
+        $connection = $this->em->getConnection();
+        $products = [];
+        $mirrors = [];
+        sort($variantIds);
+
+        foreach ($variantIds as $id) {
+            $variant = $connection->executeQuery('SELECT product_id, is_default FROM shop_product_variant WHERE id = ? FOR UPDATE', [$id])->fetchNumeric();
+
+            if ($variant !== false) {
+                [$product, $primary] = $variant;
+                $products[] = $product;
+
+                if ((bool) $primary) {
+                    $mirrors[] = $product;
+                }
+            }
+        }
+
+        sort($products);
+
+        foreach (array_unique($products) as $id) {
+            $mode = in_array($id, $mirrors, true) ? 'FOR UPDATE' : 'LOCK IN SHARE MODE';
+            $connection->fetchOne('SELECT id FROM shop_product WHERE id = ? ' . $mode, [$id]);
+        }
     }
 
     #[AsEventListener(priority: 100)]
