@@ -55,6 +55,12 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
             $parameters[] = new Parameter($name, 'path', required: true, schema: ['type' => $name === 'id' ? 'integer' : 'string']);
         }
 
+        if ($path === '/admin/inventory/movements') {
+            foreach (['productId', 'variantId', 'sku', 'reason', 'from', 'to', 'page', 'limit'] as $key) {
+                $parameters[] = new Parameter($key, 'query');
+            }
+        }
+
         if ($path === '/orders' && $method === 'get') {
             $parameters[] = new Parameter('page', 'query', schema: ['type' => 'integer', 'minimum' => 1, 'default' => 1]);
             $parameters[] = new Parameter('limit', 'query', schema: ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 10]);
@@ -83,9 +89,9 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
             $properties[$field] = match ($field) {
                 'id' => ['oneOf' => [['type' => 'integer'], ['type' => 'string']]],
                 'params' => ['type' => 'object'],
-                'items' => ['type' => 'array', 'items' => ['type' => 'object']],
-                'amount', 'returnId', 'rating', 'quantity', 'delivery', 'quoteId', 'version', 'categoryId', 'price', 'stock', 'fee' => ['type' => 'integer'],
-                'visible', 'published', 'enabled' => ['type' => 'boolean'],
+                'items', 'variants' => ['type' => 'array', 'items' => ['type' => 'object']],
+                'variantId', 'stockQuantity', 'sortOrder', 'lowStockThreshold', 'quantityDelta', 'amount', 'returnId', 'rating', 'quantity', 'delivery', 'quoteId', 'version', 'categoryId', 'price', 'stock', 'fee' => ['type' => 'integer'],
+                'isActive', 'visible', 'published', 'enabled' => ['type' => 'boolean'],
                 'file' => ['type' => 'string', 'format' => 'binary'],
                 'imageIds' => ['type' => 'array', 'items' => ['type' => 'integer']],
                 'paymentMethods' => ['type' => 'array', 'items' => ['type' => 'string']],

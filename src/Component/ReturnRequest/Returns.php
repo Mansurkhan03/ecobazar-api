@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Component\ReturnRequest;
 
+use App\Component\ProductVariant\Inventory;
 use App\Component\Purchase\OrderHistory;
 use App\Component\Purchase\OrderStatusChanged;
 use App\Component\Shop\Input;
 use App\Component\Shop\Records;
 use App\Component\Shop\Transactions;
-use App\Entity\Product;
 use App\Entity\Purchase;
 use App\Entity\ReturnRequest;
 use Doctrine\ORM\EntityManagerInterface;
@@ -33,6 +33,7 @@ use const JSON_THROW_ON_ERROR;
 final readonly class Returns
 {
     public function __construct(
+        private Inventory $inventory,
         private Records $rows,
         private ReturnRequestFactory $factory,
         private ReturnRequestManager $manager,
@@ -128,14 +129,18 @@ final readonly class Returns
         foreach ($input->items as $item) {
             $source = $this->findLine($view->items, $item->orderItem ?? null);
             $line = new stdClass();
-            $line->orderItem = $source->id;
+            $line->orderItem = $source->orderItem ?? $source->id;
+            $line->productId = $source->id;
+            $line->variantId = $source->variantId ?? null;
+            $line->variantLabel = $source->variantLabel ?? null;
+            $line->sku = $source->sku ?? null;
             $line->name = $source->name;
             $line->quantity = Input::number($item->quantity ?? null, 'quantity', 1);
             $line->reason = Input::text($item->reason ?? null, 'reason', 1000);
             $line->conditionStatus = 'pending_inspection';
             $line->restockedAt = null;
 
-            if ($line->quantity > $source->returnableQuantity || in_array($source->id, array_column($lines, 'orderItem'), true)) {
+            if ($line->quantity > $source->returnableQuantity || in_array($line->orderItem, array_column($lines, 'orderItem'), true)) {
                 Input::reject('quantity');
             }
 
@@ -204,9 +209,8 @@ final readonly class Returns
 
         foreach ($lines as $line) {
             if ($line->conditionStatus === 'resellable' && $line->restockedAt === null) {
-                $product = $this->rows->get(Product::class, $line->orderItem);
-                $product->stock += $line->quantity;
-                $this->rows->save($product);
+                $variant = $this->inventory->resolve($line->productId ?? $line->orderItem, $line->variantId ?? null);
+                $this->inventory->move($variant, $line->quantity, 'return_restock', 'return_request', $entry->id);
                 $line->restockedAt = $entry->receivedAt;
             }
         }

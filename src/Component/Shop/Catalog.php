@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Component\Shop;
 
 use App\Component\Core\ParameterGetter;
+use App\Component\ProductVariant\Inventory;
 use App\Entity\Category;
 use App\Entity\Media;
 use App\Entity\Product;
@@ -24,7 +25,7 @@ use function min;
 
 final readonly class Catalog
 {
-    public function __construct(public Records $rows, private ParameterGetter $parameters, private Connection $database)
+    public function __construct(private Inventory $inventory, public Records $rows, private ParameterGetter $parameters, private Connection $database)
     {
     }
 
@@ -73,6 +74,12 @@ final readonly class Catalog
         $view = clone $product;
         $result = (object) get_object_vars($view);
         unset($result->imageIds, $result->categoryId);
+        $result->variants = $this->inventory->listVariants($product->id, true);
+
+        if (($result->variants[0]->isDefault ?? false) === false) {
+            $result->stock = 0;
+        }
+
         $result->category = $this->rows->get(Category::class, $product->categoryId)->name;
         $result->images = array_map(fn ($id) => $this->image($id, $request)->url, $product->imageIds);
         $result->reviews = [];

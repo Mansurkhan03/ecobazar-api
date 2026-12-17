@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Component\Shop;
 
 use App\Component\Payment\Providers;
+use App\Component\ProductVariant\Inventory;
 use App\Entity\{Category, Delivery, Media, Page, Product, Purchase, Review, StoreSettings};
 use stdClass;
 use Symfony\Component\HttpFoundation\Request;
@@ -28,7 +29,7 @@ use function str_contains;
 
 final readonly class Administration
 {
-    public function __construct(private Records $rows, private Catalog $catalog, private Orders $orders, private Providers $providers)
+    public function __construct(private Inventory $inventory, private Records $rows, private Catalog $catalog, private Orders $orders, private Providers $providers)
     {
     }
 
@@ -55,6 +56,7 @@ final readonly class Administration
         $view->canDelete = !($row instanceof Product || $row instanceof StoreSettings);
 
         if ($row instanceof Product) {
+            $view->variants = $this->inventory->listVariants($row->id);
             $view->images = array_map(fn ($id) => $this->catalog->image($id, $request), $row->imageIds);
         }
 
@@ -113,7 +115,7 @@ final readonly class Administration
             'settings' => ['storeName','contactEmail','contactPhone','paymentMethods','currency'],
             default => throw new NotFoundHttpException(),
         };
-        $input = Input::read($request, ...$fields);
+        $input = $resource === 'products' ? Input::read($request, 'variants', ...$fields) : Input::read($request, ...$fields);
         $row = $id !== null ? $this->rows->get($this->type($resource), $id) : match ($resource) {
             'products' => $this->rows->createProduct(),
             'categories' => $this->rows->createCategory(),
@@ -147,6 +149,11 @@ final readonly class Administration
         }
 
         $this->rows->save($row);
+
+        if ($row instanceof Product) {
+            $this->inventory->sync($row, $input, $id === null);
+        }
+
         return $this->view($row, $request);
     }
 

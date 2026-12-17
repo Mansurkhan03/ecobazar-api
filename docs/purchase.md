@@ -14,3 +14,5 @@ A newly placed order and the transition from packing to shipped each produce one
 Payme order summaries also expose payment and paymentStatus. Pending details include paymentUrl and paymentTestMode. A committed payment emits one paid confirmation through the existing event listener. See [ledger](payment_transaction.md).
 
 See [tracking](fulfillment.md), [returns and inspection](return_request.md) and [refund records](refund.md) for post-sale rules and payloads.
+
+See [variant selection and snapshots](product_variant.md) and [stock accounting](inventory_movement.md) for inventory behavior.

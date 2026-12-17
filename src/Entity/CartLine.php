@@ -22,6 +22,9 @@ class CartLine
     public int $productId = 0;
 
     #[ORM\Column(type: 'integer')]
+    public int $variantId = 0;
+
+    #[ORM\Column(type: 'integer')]
     public int $quantity = 0;
 
     public function getId(): ?int

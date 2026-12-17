@@ -1,0 +1,45 @@
+from secrets import token_hex
+from datetime import datetime, timezone
+
+
+def verify_inventory(call, admin, buyer, pid, quote, place):
+    variants = f'/products/{pid}/variants'
+    primary, = admin(variants)
+    assert primary['stockQuantity'] == 1
+    ledger = '/inventory/movements'
+    restock, = admin(ledger+f'?productId={pid}&reason=return_restock')['items']
+    assert restock['orderId']
+    assert (restock['stockBefore'], restock['stockAfter']) == (0, 1)
+    admin('/variants/'+str(primary['id']), 'PATCH', dict(label='1 kg', lowStockThreshold=0))
+    option = dict(sku='APPLE-500G', label='500 g', price=13500, stockQuantity=2, lowStockThreshold=2)
+    vid = admin(variants,'POST',option,201)['id']
+    admin(variants,'POST',dict(option,sku='apple-500g'),422)
+    path = f'/variants/{vid}'
+    low = '/inventory/low-stock'
+    call('/admin'+low, token=buyer, expected=403)
+    assert [r['id'] for r in admin(low)['items']] == [vid]
+    cart = f'/cart/items/{pid}'
+    call(cart,'PUT',dict(quantity=1),buyer)
+    lines = call(cart,'PUT',dict(quantity=1,variantId=vid),buyer)['items']
+    assert len(lines)==2 and lines[-1]['sku']==option['sku']
+    q = quote(buyer)
+    assert sorted(i['price'] for i in q['items']) == [13500,21500]
+    order = place(buyer,q,token_hex(12))
+    assert q['items']==order['items']
+    assert [v['stockQuantity'] for v in admin(variants)] == [0,1]
+    admin(path,'PATCH',dict(sku='UPDATED',label='New',isActive=False))
+    line = next(i for i in call('/orders/'+str(order['id']),token=buyer)['items'] if i['variantId']==vid)
+    assert (line['sku'],line['variantLabel'],line['price'])==('APPLE-500G','500 g',13500)
+    assert [r['id'] for r in admin(low)['items']] == [primary['id']]
+    admin('/orders/'+str(order['id'])+'/transitions','POST',dict(transition='cancel',version=order['version']))
+    change = path+'/adjust-stock'
+    admin(change,'POST',dict(quantityDelta=-3,reason='manual_adjustment'),422)
+    admin(change,'POST',dict(quantityDelta=3,reason='manual_adjustment',note='stocktake'))
+    assert [v['stockQuantity'] for v in admin(variants)] == [1,5]
+    today = datetime.now(timezone.utc).date()
+    history = admin(ledger+f'?variantId={vid}&from={today}&to={today}')['items']
+    assert [(m['reason'],m['stockBefore'],m['quantityDelta'],m['stockAfter']) for m in reversed(history)] == [
+        ('initial_stock',0,2,2),('sale',2,-1,1),('order_cancellation',1,1,2),('manual_adjustment',2,3,5)]
+    assert history[0]['createdBy'] and history[0]['note']=='stocktake'
+    assert admin(ledger+'?sku=APPLE-500G&reason=sale')['items'][0]['referenceId']==order['id']
+    print('Verified SKU uniqueness, variant cart, snapshots, low stock and ledger balances.')

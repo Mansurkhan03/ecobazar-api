@@ -186,6 +186,8 @@ assert not {o['id'] for o in call('/orders',token=other)['items']}.intersection(
 print('Verified order history, customer isolation, placement and shipment emails.')
 verify_payme(call, admin, buyer, pid, delivery, place, check_notifications, owner)
 verify_returns(call, admin, owner, buyer, other, order, pid, mailbox)
+from inventory import verify_inventory
+verify_inventory(call, admin, buyer, pid, quote, place)
 admin('/products/'+str(pid),'PATCH',{'published':False})
 call('/products/'+str(pid),expected=404)
 assert call('/orders/'+str(order['id']),token=buyer)['items'][0]['price']==21500
