@@ -2,7 +2,7 @@
 
 The store owner's independent Vue 3 / Vite application. Use Node 22 and run `npm ci && npm run dev`, or `docker compose up dev`. Open http://localhost:5174. Copy .env.example to .env.local and set VITE_API_URL to the Symfony API base before development or build. The default /api requires a same-origin reverse proxy. For a different origin configure API CORS for this frontend, Authorization, the documented HTTP methods and file uploads. The bundle contains public configuration only.
 
-Sign in with a backend-provisioned administrator. The application uses the storefront's login and logout endpoints, then checks /me for ROLE_ADMIN. Tokens stay in the current browser tab. Each privileged endpoint must independently enforce the role. A rejected or expired session removes the protected workspace. There is no default password or built-in production demo.
+Sign in with a backend-provisioned administrator. The application uses the storefront's login and logout endpoints, then reads roles and capabilities from /me. ROLE_ADMIN retains full access. Catalog, order and finance managers can sign in with their assigned permissions. Tokens stay in the current browser tab. Each privileged endpoint must independently enforce the role. An expired session removes the protected workspace. A forbidden action displays an access error. There is no default password or built-in production demo.
 
 ## Operator workflows
 
@@ -36,3 +36,9 @@ GET /admin/orders/{id} includes transactions with the ledger fields in [payment 
 See [tracking](fulfillment.md), [returns and inspection](return_request.md) and [refund records](refund.md) for post-sale rules and payloads.
 
 See [promo codes](promo_code.md) and [checkout discounts](storefront-contract.md#checkout-discounts). Payment and refundable balances use the final discounted order total including shipping.
+
+## Staff authorization
+
+GET /me returns id, roles and capabilities. ROLE_ADMIN grants every capability. Catalog managers have catalog and promos. Order managers have orders, fulfillment and customers. Finance managers have orders, payments, refunds, promos and audit. Roles combine. Only administrators have staff and administration (settings, overview, delivery, reviews and pages).
+GET /admin/staff lists active staff accounts. Supply email for an exact account lookup to grant a first role. PATCH /admin/staff/{id}/roles replaces managed roles using a roles array, including [] to revoke access. Changes revoke existing tokens. Self-demotion is forbidden. GET /admin/customers lists customer contacts. Lists accept page and limit (1–100).
+See [audit history](audit_log.md).

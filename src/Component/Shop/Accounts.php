@@ -6,6 +6,7 @@ namespace App\Component\Shop;
 
 use App\Component\Account\RecoveryMailer;
 use App\Component\Core\ParameterGetter;
+use App\Component\Staff\Permissions;
 use App\Component\User\UserFactory;
 use App\Component\User\UserManager;
 use App\Entity\Address;
@@ -81,6 +82,8 @@ final readonly class Accounts
         $result = new stdClass();
         $result->name = $user->name;
         $result->email = $user->getEmail();
+        $result->id = $user->getId();
+        $result->capabilities = Permissions::getFlags($user);
         $result->roles = $user->getRoles();
         $result->addresses = array_map(function ($address) {
             $view = new stdClass();

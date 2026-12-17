@@ -207,6 +207,8 @@ from inventory import verify_inventory
 verify_inventory(call, admin, buyer, pid, quote, place)
 from promos import verify_promos
 verify_promos(call, admin, owner, buyer, other, pid, delivery)
+from staff import verify_staff
+verify_staff(call,admin,owner,customer,login,tag,pid,order['id'],password,compose)
 admin('/products/'+str(pid),'PATCH',{'published':False})
 call('/products/'+str(pid),expected=404)
 assert call('/orders/'+str(order['id']),token=buyer)['items'][0]['price']==21500

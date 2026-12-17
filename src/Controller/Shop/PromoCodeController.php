@@ -17,7 +17,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 use function count;
 
-#[IsGranted('ROLE_ADMIN')]
+#[IsGranted('shop.promos')]
 #[Route('/admin/promo-codes')]
 final class PromoCodeController extends AbstractController
 {

@@ -20,29 +20,32 @@ use function gmdate;
 use function in_array;
 use function time;
 
-#[IsGranted('ROLE_ADMIN')]
 #[Route('/admin')]
 final class AdminController extends AbstractController
 {
     #[Route('/analytics', methods: ['GET'])]
+    #[IsGranted('shop.administration')]
     public function getReport(Request $request, Analytics $analytics): JsonResponse
     {
         return new JsonResponse($analytics->report($request->query->getString('from', gmdate('Y-m-d', time() - 29 * 86400)), $request->query->getString('to', gmdate('Y-m-d'))));
     }
 
     #[Route('/category-options', methods: ['GET'])]
+    #[IsGranted('shop.catalog')]
     public function listOptions(Records $rows): JsonResponse
     {
         return new JsonResponse($rows->list(Category::class));
     }
 
     #[Route('/media', methods: ['POST'])]
+    #[IsGranted('shop.catalog')]
     public function upload(Request $request, Uploads $uploads, Catalog $catalog): JsonResponse
     {
         return new JsonResponse($catalog->image($uploads->store($request->files->get('file'))->id, $request), 201);
     }
 
     #[Route('/settings', methods: ['GET','PATCH'])]
+    #[IsGranted('shop.administration')]
     public function configure(Request $request, Administration $admin, Catalog $catalog): JsonResponse
     {
         $view = $request->isMethod('GET') ? $admin->view($catalog->settings(), $request) : $admin->write('settings', $request, null);
@@ -50,8 +53,13 @@ final class AdminController extends AbstractController
     }
 
     #[Route('/{resource}', requirements: ['resource' => 'products|categories|delivery|content|orders|reviews'], methods: ['GET','POST'])]
+    #[IsGranted('shop.resource', subject:'resource')]
     public function collect(string $resource, Request $request, Administration $admin): JsonResponse
     {
+        if ($resource === 'orders' && !$request->isMethodSafe()) {
+            $this->denyAccessUnlessGranted('shop.administration');
+        }
+
         if ($request->isMethod('GET')) {
             return new JsonResponse($admin->list($resource, $request));
         }
@@ -60,8 +68,13 @@ final class AdminController extends AbstractController
     }
 
     #[Route('/{resource}/{id<\d+>}', requirements: ['resource' => 'products|categories|delivery|content|orders|reviews'], methods: ['GET','PATCH','DELETE'])]
+    #[IsGranted('shop.resource', subject:'resource')]
     public function manage(string $resource, int $id, Request $request, Administration $admin, Records $rows, Ledger $ledger, Returns $returns, Refunds $refunds): JsonResponse
     {
+        if ($resource === 'orders' && !$request->isMethodSafe()) {
+            $this->denyAccessUnlessGranted('shop.administration');
+        }
+
         if ($request->isMethod('DELETE')) {
             $admin->delete($resource, $id);
             return new JsonResponse(null, 204);
@@ -70,22 +83,29 @@ final class AdminController extends AbstractController
         $view = $request->isMethod('GET') ? $admin->view($rows->get($admin->type($resource), $id), $request) : $admin->write($resource, $request, $id);
 
         if ($resource === 'orders') {
-            $view->transactions = $ledger->getHistory($id);
+            if ($this->isGranted('shop.payments')) {
+                $view->transactions = $ledger->getHistory($id);
+            }
             $order = $rows->get(Purchase::class, $id);
             $returns->describe($order, $view, true);
-            $refunds->describe($order, $view, true);
+
+            if ($this->isGranted('shop.refunds')) {
+                $refunds->describe($order, $view, true);
+            }
         }
 
         return new JsonResponse($view);
     }
 
     #[Route('/orders/{id<\d+>}/transitions', methods: ['POST'])]
+    #[IsGranted('shop.fulfillment')]
     public function transition(int $id, Request $request, Orders $orders, Records $rows): JsonResponse
     {
         return new JsonResponse($orders->transition($rows->get(Purchase::class, $id), Input::read($request, 'transition', 'version', 'carrier', 'trackingNumber', 'trackingUrl')));
     }
 
     #[Route('/reviews/{id<\d+>}/moderation', methods: ['POST'])]
+    #[IsGranted('shop.administration')]
     public function moderate(int $id, Request $request, Records $rows, Administration $admin): JsonResponse
     {
         $review = $rows->get(Review::class, $id);
