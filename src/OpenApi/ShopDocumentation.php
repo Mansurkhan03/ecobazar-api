@@ -15,6 +15,7 @@ use ArrayObject;
 use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
 use Symfony\Component\Yaml\Yaml;
 
+use function in_array;
 use function preg_match_all;
 use function str_starts_with;
 use function strtoupper;
@@ -55,6 +56,18 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
             $parameters[] = new Parameter($name, 'path', required: true, schema: ['type' => $name === 'id' ? 'integer' : 'string']);
         }
 
+        if (in_array($path, ['/admin/audit-logs','/admin/customers','/admin/staff'], true)) {
+            $keys = match ($path) {
+                '/admin/audit-logs' => ['actor','action','entityType','entityId','from','to'],
+                '/admin/staff' => ['email'],
+                default => [],
+            };
+
+            foreach (['page','limit',...$keys] as $key) {
+                $parameters[] = new Parameter($key, 'query');
+            }
+        }
+
         if ($path === '/admin/inventory/movements') {
             foreach (['productId', 'variantId', 'sku', 'reason', 'from', 'to', 'page', 'limit'] as $key) {
                 $parameters[] = new Parameter($key, 'query');
@@ -88,6 +101,7 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
         foreach ($fields as $field) {
             $properties[$field] = match ($field) {
                 'id' => ['oneOf' => [['type' => 'integer'], ['type' => 'string']]],
+                'roles' => ['type' => 'array','items' => ['type' => 'string']],
                 'params' => ['type' => 'object'],
                 'items', 'variants' => ['type' => 'array', 'items' => ['type' => 'object']],
                 'discountValue' => ['type' => 'integer'],

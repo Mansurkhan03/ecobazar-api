@@ -50,3 +50,8 @@
 
 /admin/promo-codes: {get: [], post: [code, discountType, discountValue, maxDiscountAmount, minCartTotal, startsAt, expiresAt, usageLimit, perCustomerLimit, isActive]}
 '/admin/promo-codes/{id}': {get: [], patch: [code, discountType, discountValue, maxDiscountAmount, minCartTotal, startsAt, expiresAt, usageLimit, perCustomerLimit, isActive], delete: []}
+
+/admin/audit-logs: {get: []}
+/admin/staff: {get: []}
+/admin/customers: {get: []}
+'/admin/staff/{id}/roles': {patch: [roles]}

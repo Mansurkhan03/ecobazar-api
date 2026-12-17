@@ -34,7 +34,7 @@ final class AfterSaleController extends AbstractController
     }
 
     #[Route('/admin/returns', methods: ['GET'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('shop.fulfillment')]
     public function listReturns(Request $request, Returns $returns): JsonResponse
     {
         $q = $request->query;
@@ -43,7 +43,7 @@ final class AfterSaleController extends AbstractController
     }
 
     #[Route('/admin/returns/{id<\d+>}/transitions', methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('shop.fulfillment')]
     public function inspect(int $id, Request $request, Records $rows, Returns $returns): JsonResponse
     {
         $input = Input::read($request, 'transition', 'inspectionNotes', 'items');
@@ -52,7 +52,7 @@ final class AfterSaleController extends AbstractController
     }
 
     #[Route('/admin/orders/{id<\d+>}/refunds', methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('shop.refunds')]
     public function record(int $id, Request $request, Records $rows, Refunds $refunds): JsonResponse
     {
         $input = Input::read($request, 'amount', 'currency', 'provider', 'reason', 'status', 'providerRefundId', 'returnId');
@@ -62,7 +62,7 @@ final class AfterSaleController extends AbstractController
     }
 
     #[Route('/admin/refunds/{id<\d+>}', methods: ['PATCH'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('shop.refunds')]
     public function resolve(int $id, Request $request, Records $rows, Refunds $refunds): JsonResponse
     {
         return new JsonResponse($refunds->resolve($rows->get(Refund::class, $id), Input::read($request, 'status', 'providerRefundId')));

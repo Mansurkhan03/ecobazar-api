@@ -51,6 +51,7 @@ class AskRolesAddToUserCommand extends Command
         }
 
         $user->addRole($role);
+        $user->authVersion++;
         $this->userManager->save($user, true);
 
         return Command::SUCCESS;

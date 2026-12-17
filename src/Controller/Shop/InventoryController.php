@@ -24,7 +24,7 @@ use function max;
 use function min;
 use function strtotime;
 
-#[IsGranted('ROLE_ADMIN')]
+#[IsGranted('shop.catalog')]
 #[Route('/admin')]
 final class InventoryController extends AbstractController
 {

@@ -10,6 +10,6 @@ security:
             provider: customers
             jwt: ~
     access_control:
-        - { path: ^/api/admin, roles: ROLE_ADMIN }
+        - { path: ^/api/admin, roles: [ROLE_ADMIN, ROLE_CATALOG_MANAGER, ROLE_ORDER_MANAGER, ROLE_FINANCE_MANAGER] }
         - { path: '^/api/(me|wishlist|orders|checkout)(/|$)', roles: ROLE_USER }
         - { path: ^/api, roles: PUBLIC_ACCESS }

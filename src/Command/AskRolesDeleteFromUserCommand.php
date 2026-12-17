@@ -59,6 +59,7 @@ class AskRolesDeleteFromUserCommand extends Command
         }
 
         $user->deleteRole($role);
+        $user->authVersion++;
         $this->userManager->save($user, true);
 
         return Command::SUCCESS;
