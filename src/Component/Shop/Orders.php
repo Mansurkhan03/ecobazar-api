@@ -168,6 +168,8 @@ final readonly class Orders
 
     public function place(User $user, int $quoteId, string $key, mixed $code = null): object
     {
+        $this->transactions->lockCustomer($user->getId());
+
         foreach ($this->rows->list(Purchase::class, 'owner', $user->getId()) as $prior) {
             if ($prior->requestKey === $key && $prior->quoteId !== $quoteId) {
                 throw new ConflictHttpException('This attempt belongs to a different quote.');
@@ -188,6 +190,7 @@ final readonly class Orders
             throw new ConflictHttpException('Promo code changed. Request a new quote.');
         }
 
+        $this->transactions->lockCheckout($user->getId(), $quote->promoCodeId);
         $current = $this->calculate($user, $quote->address, $quote->delivery, $quote->payment, $quote->promoCode);
 
         if ($quote->expires < time() || hash('sha256', json_encode($current, JSON_THROW_ON_ERROR)) !== $quote->fingerprint) {
