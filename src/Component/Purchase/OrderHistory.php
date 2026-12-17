@@ -50,6 +50,16 @@ final readonly class OrderHistory
         return $result;
     }
 
+    private function summarizeLine(object $line): object
+    {
+        $summary = new stdClass();
+        $summary->name = $line->name;
+        $summary->quantity = $line->quantity;
+        $summary->variantLabel = $line->variantLabel ?? null;
+
+        return $summary;
+    }
+
     private function summarize(Purchase $order): object
     {
         $item = new stdClass();
@@ -60,7 +70,8 @@ final readonly class OrderHistory
         $item->paymentStatus = $order->paymentStatus;
         $item->total = $order->total;
         $item->currency = $order->currency;
-        $item->itemsCount = array_sum(array_column(json_decode($order->itemsJson), 'quantity'));
+        $item->items = array_map($this->summarizeLine(...), json_decode($order->itemsJson));
+        $item->itemsCount = array_sum(array_column($item->items, 'quantity'));
         $item->createdAt = gmdate('c', $order->placed);
         $item->orderUrl = $this->getTrackingUrl($order);
         $item->trackingUrl = $order->trackingUrl ?? $item->orderUrl;

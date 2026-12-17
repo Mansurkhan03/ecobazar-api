@@ -98,7 +98,7 @@ def verify_payme(call, admin, buyer, pid, delivery, place, check_notifications, 
     rpc('CancelTransaction',dict(tx,reason=5),-31007)
     assert rpc('PerformTransaction',tx) == completed
     assert admin('/analytics')['revenue'] == 73500 and stock() == 0
-    check_notifications(shipped,['placed','paid','shipped'])
+    check_notifications(shipped,['placed','paid','shipped','delivered'])
     refund=dict(amount=26000,provider='payme',reason='Refunded externally',status='completed')
     call('/admin'+shipment+'/refunds','POST',refund,owner,422,{'Idempotency-Key':'missing-ref'})
     refund['providerRefundId']='external-'+tx['id']
