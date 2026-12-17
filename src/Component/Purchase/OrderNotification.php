@@ -12,6 +12,9 @@ use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mime\Email;
 use Throwable;
 
+use function array_filter;
+use function implode;
+
 final readonly class OrderNotification
 {
     public function __construct(private ParameterGetter $settings, private LoggerInterface $logger)
@@ -23,9 +26,19 @@ final readonly class OrderNotification
     {
         try {
             $subject = "Ecobazar order $event->number · $event->status";
+            $details = '';
+
+            if ($event->status === 'shipped') {
+                $details = "\n" . implode("\n", array_filter([
+                    $event->carrier === null ? null : "Carrier: $event->carrier",
+                    $event->trackingNumber === null ? null : "Tracking number: $event->trackingNumber",
+                    $event->carrierUrl,
+                ]));
+            }
+
             $message = (new Email())->from($this->settings->getString('shop.mail_from'))
                 ->to($event->recipient)->subject($subject)
-                ->text("$subject\n\nTrack your order:\n$event->trackingUrl");
+                ->text("$subject\n\nTrack your order:\n$event->trackingUrl$details");
             $this->createMailer()->send($message);
         } catch (Throwable $error) {
             $this->logger->error('Order notification failed for ' . $event->number . ' (' . $error::class . ')');

@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controller\Shop;
+
+use App\Component\Refund\Refunds;
+use App\Component\ReturnRequest\Returns;
+use App\Component\Shop\Input;
+use App\Component\Shop\Records;
+use App\Controller\Base\AbstractController;
+use App\Entity\Purchase;
+use App\Entity\Refund;
+use App\Entity\ReturnRequest;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+
+final class AfterSaleController extends AbstractController
+{
+    #[Route('/orders/{id<\d+>}/returns', methods: ['POST'])]
+    #[IsGranted('ROLE_USER')]
+    public function submit(int $id, Request $request, Records $rows, Returns $returns): JsonResponse
+    {
+        $order = $rows->get(Purchase::class, $id);
+
+        if ($order->owner !== $this->getUser()->getId()) {
+            throw new NotFoundHttpException();
+        }
+
+        return new JsonResponse($returns->submit($order, Input::read($request, 'items', 'customerNotes')), 201);
+    }
+
+    #[Route('/admin/returns', methods: ['GET'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function listReturns(Request $request, Returns $returns): JsonResponse
+    {
+        $q = $request->query;
+
+        return new JsonResponse($returns->getPage($q->getString('status'), $q->getString('q'), $q->getInt('page', 1), $q->getInt('limit', 20)));
+    }
+
+    #[Route('/admin/returns/{id<\d+>}/transitions', methods: ['POST'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function inspect(int $id, Request $request, Records $rows, Returns $returns): JsonResponse
+    {
+        $input = Input::read($request, 'transition', 'inspectionNotes', 'items');
+
+        return new JsonResponse($returns->transition($rows->get(ReturnRequest::class, $id), $input));
+    }
+
+    #[Route('/admin/orders/{id<\d+>}/refunds', methods: ['POST'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function record(int $id, Request $request, Records $rows, Refunds $refunds): JsonResponse
+    {
+        $input = Input::read($request, 'amount', 'currency', 'provider', 'reason', 'status', 'providerRefundId', 'returnId');
+        $key = Input::text($request->headers->get('Idempotency-Key'), 'Idempotency-Key', 100);
+
+        return new JsonResponse($refunds->record($rows->get(Purchase::class, $id), $input, $key, $this->getUser()->getId()), 201);
+    }
+
+    #[Route('/admin/refunds/{id<\d+>}', methods: ['PATCH'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function resolve(int $id, Request $request, Records $rows, Refunds $refunds): JsonResponse
+    {
+        return new JsonResponse($refunds->resolve($rows->get(Refund::class, $id), Input::read($request, 'status', 'providerRefundId')));
+    }
+}
+

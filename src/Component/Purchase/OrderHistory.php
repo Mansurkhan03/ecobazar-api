@@ -62,7 +62,11 @@ final readonly class OrderHistory
         $item->currency = $order->currency;
         $item->itemsCount = array_sum(array_column(json_decode($order->itemsJson), 'quantity'));
         $item->createdAt = gmdate('c', $order->placed);
-        $item->trackingUrl = $this->getTrackingUrl($order);
+        $item->orderUrl = $this->getTrackingUrl($order);
+        $item->trackingUrl = $order->trackingUrl ?? $item->orderUrl;
+        $item->carrier = $order->carrier;
+        $item->trackingNumber = $order->trackingNumber;
+        $item->shippedAt = $order->shippedAt;
 
         return $item;
     }

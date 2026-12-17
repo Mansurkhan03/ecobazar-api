@@ -5,7 +5,7 @@ import secrets
 import time
 
 
-def verify_payme(call, admin, buyer, pid, delivery, place, check_notifications):
+def verify_payme(call, admin, buyer, pid, delivery, place, check_notifications, owner):
     def rpc(method, params, error=None, key='isolated-payme-test-key'):
         auth = base64.b64encode(('Paycom:'+key).encode()).decode()
         body = dict(jsonrpc='2.0', id=123, method=method, params=params)
@@ -99,5 +99,11 @@ def verify_payme(call, admin, buyer, pid, delivery, place, check_notifications):
     assert rpc('PerformTransaction',tx) == completed
     assert admin('/analytics')['revenue'] == 73500 and stock() == 0
     check_notifications(shipped,['placed','paid','shipped'])
+    refund=dict(amount=26000,provider='payme',reason='Refunded externally',status='completed')
+    call('/admin'+shipment+'/refunds','POST',refund,owner,422,{'Idempotency-Key':'missing-ref'})
+    refund['providerRefundId']='external-'+tx['id']
+    record=call('/admin'+shipment+'/refunds','POST',refund,owner,201,{'Idempotency-Key':'payme-ref'})
+    assert record['paymentTransactionId']==int(completed['transaction'])
+    assert rpc('CheckTransaction',tx)['state']==2 and admin(shipment)['remainingRefundable']==0
     admin('/settings','PATCH',{'paymentMethods':['cash']})
     print('Verified Payme checkout, authentication, duplicate payments, retries, reversals and statements.')

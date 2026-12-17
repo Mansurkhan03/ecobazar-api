@@ -4,3 +4,5 @@ Belongs to a category. Prices are minor units, inventory is nonnegative. Ordered
 
 Persisted fields: id, name, categoryId, description, price, currency, stock, unit, published, imageIds. See [commerce behavior](domain.md) and the client contracts for operations and permissions.
 
+
+See [tracking](fulfillment.md), [returns and inspection](return_request.md) and [refund records](refund.md) for post-sale rules and payloads.

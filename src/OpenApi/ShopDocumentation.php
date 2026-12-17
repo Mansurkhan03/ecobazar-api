@@ -60,7 +60,7 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
             $parameters[] = new Parameter('limit', 'query', schema: ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 10]);
         }
 
-        if ($path === '/orders' && $method === 'post') {
+        if (($path === '/orders' || $path === '/admin/orders/{id}/refunds') && $method === 'post') {
             $parameters[] = new Parameter('Idempotency-Key', 'header', required: true, schema: ['type' => 'string']);
         }
 
@@ -83,7 +83,8 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
             $properties[$field] = match ($field) {
                 'id' => ['oneOf' => [['type' => 'integer'], ['type' => 'string']]],
                 'params' => ['type' => 'object'],
-                'rating', 'quantity', 'delivery', 'quoteId', 'version', 'categoryId', 'price', 'stock', 'fee' => ['type' => 'integer'],
+                'items' => ['type' => 'array', 'items' => ['type' => 'object']],
+                'amount', 'returnId', 'rating', 'quantity', 'delivery', 'quoteId', 'version', 'categoryId', 'price', 'stock', 'fee' => ['type' => 'integer'],
                 'visible', 'published', 'enabled' => ['type' => 'boolean'],
                 'file' => ['type' => 'string', 'format' => 'binary'],
                 'imageIds' => ['type' => 'array', 'items' => ['type' => 'integer']],

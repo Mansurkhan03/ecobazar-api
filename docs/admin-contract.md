@@ -32,3 +32,5 @@ For staging, provision Admin and ordinary test accounts, deploy a compatible API
 Order lists and detail display number, an alias of reference. The ship transition from packing triggers the customer shipment email after commit.
 
 GET /admin/orders/{id} includes transactions with the ledger fields in [payment transactions](payment_transaction.md). Use allowedTransitions to gate fulfillment.
+
+See [tracking](fulfillment.md), [returns and inspection](return_request.md) and [refund records](refund.md) for post-sale rules and payloads.

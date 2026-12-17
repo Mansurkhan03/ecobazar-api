@@ -28,3 +28,5 @@ The storefront follows the fourth Shopery homepage (Figma frame 500:1101), inclu
 GET /orders?page=1&limit=10 returns the signed-in customer's orders newest first. See [purchase summaries and notification links](purchase.md). The storefront account history is at /#/account/orders. A detail link opens /#/orders/{id} after sign-in.
 
 Pending Payme orders include paymentUrl and paymentTestMode. Order summaries include payment and paymentStatus. Refresh GET /orders/{id} on return.
+
+See [tracking](fulfillment.md), [returns and inspection](return_request.md) and [refund records](refund.md) for post-sale rules and payloads.

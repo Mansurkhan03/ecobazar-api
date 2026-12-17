@@ -12,3 +12,5 @@ GET /api/orders requires a signed-in customer. Both the count and page query fil
 A newly placed order and the transition from packing to shipped each produce one Symfony event after database commit. Retries of a completed checkout and rejected transitions generate no notifications. Symfony Mailer sends the snapshot customer email the order number, status and STOREFRONT_URL/#/orders/{id}. Authentication and ownership checks apply to the link. SMTP failures are logged without customer data and do not invalidate an accepted order. Delivery is best effort with no automatic retry.
 
 Payme order summaries also expose payment and paymentStatus. Pending details include paymentUrl and paymentTestMode. A committed payment emits one paid confirmation through the existing event listener. See [ledger](payment_transaction.md).
+
+See [tracking](fulfillment.md), [returns and inspection](return_request.md) and [refund records](refund.md) for post-sale rules and payloads.

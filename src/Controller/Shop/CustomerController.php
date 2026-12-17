@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Controller\Shop;
 
 use App\Component\Purchase\OrderHistory;
+use App\Component\Refund\Refunds;
+use App\Component\ReturnRequest\Returns;
 use App\Component\Shop\Accounts;
 use App\Component\Shop\Carts;
 use App\Component\Shop\Catalog;
@@ -219,7 +221,7 @@ final class CustomerController extends AbstractController
     }
 
     #[Route('/orders/{id<\d+>}', methods: ['GET'])]
-    public function readOrder(int $id, Records $rows, Orders $orders): JsonResponse
+    public function readOrder(int $id, Records $rows, Orders $orders, Returns $returns, Refunds $refunds): JsonResponse
     {
         $order = $rows->get(Purchase::class, $id);
 
@@ -227,7 +229,11 @@ final class CustomerController extends AbstractController
             throw new NotFoundHttpException();
         }
 
-        return new JsonResponse($orders->view($order));
+        $view = $orders->view($order);
+        $returns->describe($order, $view, false);
+        $refunds->describe($order, $view, false);
+
+        return new JsonResponse($view);
     }
 
     #[Route('/content/{slug}', methods: ['GET'])]
