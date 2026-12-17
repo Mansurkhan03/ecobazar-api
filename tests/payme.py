@@ -26,11 +26,11 @@ def verify_payme(call, admin, buyer, pid, delivery, place, check_notifications):
     order = place(buyer,quote,secrets.token_hex(12))
     assert stock() == 0 and order['paymentTestMode']
     url = order['paymentUrl']
-    prefix = 'https://checkout.test.paycom.uz/'
+    prefix = 'https://test.paycom.uz/'
     assert url.startswith(prefix)
     oid = str(order['id'])
     path = '/orders/'+oid
-    params = base64.b64decode(url[len(prefix):]).decode()
+    params = base64.b64decode(url[len(prefix):], validate=True).decode()
     assert params == f'm=sandbox-shop;ac.order_id={oid};a=26000;c=http://127.0.0.1:18511/#/orders/{oid}', params
     admin(path+'/transitions','POST',dict(transition='pack',version=1),409)
     check = dict(amount=26000, account=dict(order_id=oid))
