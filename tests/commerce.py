@@ -1,4 +1,5 @@
 """Run against an isolated local test stack. Creates unique fixtures."""
+from sitemap import verify_sitemap
 from payme import verify_payme
 from returns import verify_returns
 import base64
@@ -76,6 +77,7 @@ assert settings['availablePaymentMethods']==[{'id':'cash','name':'Cash on delive
 category=admin('/categories','POST',{'name':'Fruit '+tag,'visible':True},201)
 product=admin('/products','POST',{'name':'Apples '+tag,'categoryId':category['id'],'description':'Fresh','currency':'UZS','price':21500,'stock':3,'unit':'kg','published':True},201)
 pid=product['id']
+verify_sitemap(root, admin, category, product)
 assert call('/products?q=Apples&sort=price')['items'][0]['id']==pid
 boundary = 'ecobazar' + tag
 pixel = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNg+M8AAAICAQB7CYF4AAAAAElFTkSuQmCC')
@@ -121,7 +123,7 @@ assert call('/orders',token=other)=={'items':[], 'total':0, 'page':1, 'limit':10
 call('/orders?limit=101',token=buyer,expected=422)
 summary=call('/orders?page=1&limit=1',token=buyer)['items'][0]
 assert summary['number']==order['reference']==order['number']
-assert summary['trackingUrl']==order['trackingUrl']=='http://127.0.0.1:18511/#/orders/'+str(order['id'])
+assert summary['trackingUrl']==order['trackingUrl']=='http://127.0.0.1:18511/orders/'+str(order['id'])
 assert summary['itemsCount']==2 and summary['total']==47500 and summary['currency']=='UZS'
 assert summary['status']=='placed' and summary['createdAt'].endswith('+00:00')
 check_notifications(order, ['placed'])
@@ -199,7 +201,7 @@ email='customer-'+tag+'b@example.test'
 call('/auth/recover','POST',{'email':email},expected=202)
 messages = mailbox('messages')['messages']
 entry = next(m for m in messages if m['To'][0]['Address']==email)
-token = re.search(r'token=([a-f0-9]{64})', mailbox('message/'+entry['ID'])['Text']).group(1)
+token = re.search(r'http://127\.0\.0\.1:18511/reset#token=([a-f0-9]{64})', mailbox('message/'+entry['ID'])['Text']).group(1)
 reset = {'token':token, 'password':secrets.token_urlsafe(20)}
 call('/auth/reset','POST',reset,expected=204)
 call('/auth/reset','POST',reset,expected=422)

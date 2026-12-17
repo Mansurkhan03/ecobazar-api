@@ -31,7 +31,7 @@ def verify_payme(call, admin, buyer, pid, delivery, place, check_notifications, 
     oid = str(order['id'])
     path = '/orders/'+oid
     params = base64.b64decode(url[len(prefix):], validate=True).decode()
-    assert params == f'm=sandbox-shop;ac.order_id={oid};a=26000;c=http://127.0.0.1:18511/#/orders/{oid}', params
+    assert params == f'm=sandbox-shop;ac.order_id={oid};a=26000;c=http://127.0.0.1:18511/orders/{oid}', params
     admin(path+'/transitions','POST',dict(transition='pack',version=1),409)
     check = dict(amount=26000, account=dict(order_id=oid))
     rpc('CheckPerformTransaction',check,-32504,key='wrong')

@@ -17,7 +17,19 @@ async function run() {
     }
     browser = await chromium.launch({executablePath: process.env.CHROME_BIN})
     const page = await browser.newPage()
-    await page.goto('http://127.0.0.1:18511/#/product/' + process.env.TEST_PRODUCT)
+    const site='http://127.0.0.1:18511'
+    const product=site+'/product/'+process.env.TEST_PRODUCT
+    const sitemap=await page.request.get(site+'/sitemap.xml')
+    expect(sitemap.status()).toBe(200)
+    expect(sitemap.headers()['content-type']).toContain('application/xml')
+    expect(await sitemap.text()).toContain('<loc>'+product+'</loc>')
+    const robots=await page.request.get(site+'/robots.txt')
+    expect(await robots.text()).toContain('Sitemap: '+site+'/sitemap.xml')
+    expect((await page.goto(product)).status()).toBe(200)
+    expect((await page.reload()).status()).toBe(200)
+    await expect(page).toHaveTitle(process.env.TEST_NAME+' — Ecobazar')
+    await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href',product)
+    await expect(page.locator('#product-schema')).toHaveCount(1)
     await expect(page.getByRole('heading', {name: process.env.TEST_NAME})).toBeVisible()
     await page.goto('http://127.0.0.1:18512/')
     await page.getByLabel('Email address').fill(process.env.TEST_OWNER)

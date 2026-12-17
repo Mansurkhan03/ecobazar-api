@@ -12,7 +12,7 @@ These JSON operations are implemented by the Symfony API. Paths are relative to 
 - POST /auth/login takes email and password and returns token. Send it as a bearer token. Registration accepts email and password, recovery accepts email, and reset accepts token and password. Logout invalidates the session. Field validation responses carry violations with propertyPath and message.
 - GET /me returns name, addresses and order summaries. PATCH /me accepts name. POST /me/addresses and PUT /me/addresses/{id} accept address text. DELETE removes an address. GET /wishlist returns products. PUT or DELETE /wishlist/{productId} sets membership.
 - GET /cart returns items containing product and quantity. PUT /cart/items/{productId} accepts quantity (zero removes). Return current prices, quantities and availability after a write.
-- POST /checkout/quote accepts address and selected delivery and payment IDs. Return eligible deliveries and payments as id/name pairs, selected IDs, item and fee lines with label and amount, total, currency and a quote id. POST /orders accepts quoteId and an Idempotency-Key. Return 409 with detail when reconfirmation is required. Retries with the original key and quote must recover the same order. Return id and optionally the provider's HTTPS paymentUrl. Configure the provider return address to open /#/orders/{id}.
+- POST /checkout/quote accepts address and selected delivery and payment IDs. Return eligible deliveries and payments as id/name pairs, selected IDs, item and fee lines with label and amount, total, currency and a quote id. POST /orders accepts quoteId and an Idempotency-Key. Return 409 with detail when reconfirmation is required. Retries with the original key and quote must recover the same order. Return id and optionally the provider's HTTPS paymentUrl. Configure the provider return address to open /orders/{id}.
 - GET /orders/{id} returns reference, status, paymentStatus, immutable items (name, quantity and amount), deliveryFee, address, total and currency. Pending payment is checked again while the order page is open. GET /content/{slug} supplies the published title and plain-text body for contact, FAQ, privacy, delivery and returns.
 
 GET /settings returns public contact details, the store name and effective currency.
@@ -25,8 +25,14 @@ On staging use the real API and provider test environment. Exercise registration
 
 The storefront follows the fourth Shopery homepage (Figma frame 500:1101), including its Best Deal section (521:988). Static design assets and Poppins are served locally. Set VITE_DEAL_END to an ISO timestamp with timezone to display a countdown for an active promotion. Live catalog images, prices, and availability come from the API.
 
-GET /orders?page=1&limit=10 returns the signed-in customer's orders newest first. See [purchase summaries and notification links](purchase.md). The storefront account history is at /#/account/orders. A detail link opens /#/orders/{id} after sign-in.
+GET /orders?page=1&limit=10 returns the signed-in customer's orders newest first. See [purchase summaries and notification links](purchase.md). The storefront account history is at /account/orders. A detail link opens /orders/{id} after sign-in.
 
 Pending Payme orders include paymentUrl and paymentTestMode. Order summaries include payment and paymentStatus. Refresh GET /orders/{id} on return.
 
 See [tracking](fulfillment.md), [returns and inspection](return_request.md) and [refund records](refund.md) for post-sale rules and payloads.
+
+## Search and discovery
+
+GET /api/sitemap.xml is public. Proxy it at /sitemap.xml on the storefront origin. Set STOREFRONT_URL to that origin, without a path. The sitemap includes the home page, visible categories at /shop?category=..., and published products in the current currency with visible categories and active packs at /product/{id}. Out-of-stock packs remain discoverable. HTTP caches may reuse the XML for five minutes. Last modification timestamps come from catalog rows, including changes to pack availability. Migration 20261217000400 establishes their initial timestamp.
+
+Recovery links use /reset#token=... to keep credentials out of HTTP requests. Payme callbacks to the browser and order emails use /orders/{id}. The storefront must serve its entry HTML for direct page requests.
