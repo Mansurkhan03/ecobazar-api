@@ -34,3 +34,5 @@ Order lists and detail display number, an alias of reference. The ship transitio
 GET /admin/orders/{id} includes transactions with the ledger fields in [payment transactions](payment_transaction.md). Use allowedTransitions to gate fulfillment.
 
 See [tracking](fulfillment.md), [returns and inspection](return_request.md) and [refund records](refund.md) for post-sale rules and payloads.
+
+See [promo codes](promo_code.md) and [checkout discounts](storefront-contract.md#checkout-discounts). Payment and refundable balances use the final discounted order total including shipping.

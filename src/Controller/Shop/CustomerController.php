@@ -201,7 +201,7 @@ final class CustomerController extends AbstractController
     #[Route('/checkout/quote', methods: ['POST'])]
     public function quote(Request $request, Orders $orders): JsonResponse
     {
-        return new JsonResponse($orders->quote($this->getUser(), Input::read($request, 'address', 'delivery', 'payment')));
+        return new JsonResponse($orders->quote($this->getUser(), Input::read($request, 'address', 'delivery', 'payment', 'promoCode')));
     }
 
     #[Route('/orders', methods: ['GET'])]
@@ -216,9 +216,10 @@ final class CustomerController extends AbstractController
     #[Route('/orders', methods: ['POST'])]
     public function placeOrder(Request $request, Orders $orders): JsonResponse
     {
-        $id = Input::number(Input::read($request, 'quoteId')->quoteId ?? null, 'quoteId', 1);
+        $input = Input::read($request, 'quoteId', 'promoCode');
+        $id = Input::number($input->quoteId ?? null, 'quoteId', 1);
         $key = Input::text($request->headers->get('Idempotency-Key'), 'Idempotency-Key', 100);
-        return new JsonResponse($orders->place($this->getUser(), $id, $key));
+        return new JsonResponse($orders->place($this->getUser(), $id, $key, $input->promoCode ?? null));
     }
 
     #[Route('/orders/{id<\d+>}', methods: ['GET'])]

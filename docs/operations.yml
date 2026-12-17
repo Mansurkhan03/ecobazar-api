@@ -13,9 +13,9 @@
 '/wishlist/{id}': {put: [], delete: []}
 /cart: {get: []}
 '/cart/items/{id}': {put: [quantity, variantId]}
-/checkout/quote: {post: [address, delivery, payment]}
+/checkout/quote: {post: [address, delivery, payment, promoCode]}
 /payments/payme/webhook: {post: [jsonrpc, id, method, params]}
-/orders: {get: [], post: [quoteId]}
+/orders: {get: [], post: [quoteId, promoCode]}
 '/orders/{id}': {get: []}
 '/content/{slug}': {get: []}
 /admin/analytics: {get: []}
@@ -47,3 +47,6 @@
 '/admin/variants/{id}/adjust-stock': {post: [quantityDelta, reason, note]}
 /admin/inventory/low-stock: {get: []}
 /admin/inventory/movements: {get: []}
+
+/admin/promo-codes: {get: [], post: [code, discountType, discountValue, maxDiscountAmount, minCartTotal, startsAt, expiresAt, usageLimit, perCustomerLimit, isActive]}
+'/admin/promo-codes/{id}': {get: [], patch: [code, discountType, discountValue, maxDiscountAmount, minCartTotal, startsAt, expiresAt, usageLimit, perCustomerLimit, isActive], delete: []}

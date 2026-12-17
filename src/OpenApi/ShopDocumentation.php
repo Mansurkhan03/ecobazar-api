@@ -90,6 +90,8 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
                 'id' => ['oneOf' => [['type' => 'integer'], ['type' => 'string']]],
                 'params' => ['type' => 'object'],
                 'items', 'variants' => ['type' => 'array', 'items' => ['type' => 'object']],
+                'discountValue' => ['type' => 'integer'],
+                'maxDiscountAmount', 'minCartTotal', 'startsAt', 'expiresAt', 'usageLimit', 'perCustomerLimit' => ['type' => 'integer', 'nullable' => true],
                 'variantId', 'stockQuantity', 'sortOrder', 'lowStockThreshold', 'quantityDelta', 'amount', 'returnId', 'rating', 'quantity', 'delivery', 'quoteId', 'version', 'categoryId', 'price', 'stock', 'fee' => ['type' => 'integer'],
                 'isActive', 'visible', 'published', 'enabled' => ['type' => 'boolean'],
                 'file' => ['type' => 'string', 'format' => 'binary'],

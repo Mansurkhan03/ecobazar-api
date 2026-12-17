@@ -16,3 +16,5 @@ Payme order summaries also expose payment and paymentStatus. Pending details inc
 See [tracking](fulfillment.md), [returns and inspection](return_request.md) and [refund records](refund.md) for post-sale rules and payloads.
 
 See [variant selection and snapshots](product_variant.md) and [stock accounting](inventory_movement.md) for inventory behavior.
+
+See [promo codes](promo_code.md) and [checkout discounts](storefront-contract.md#checkout-discounts). Payment and refundable balances use the final discounted order total including shipping.

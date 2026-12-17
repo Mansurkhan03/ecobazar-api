@@ -69,6 +69,9 @@ final readonly class OrderHistory
         $item->payment = $order->payment;
         $item->paymentStatus = $order->paymentStatus;
         $item->total = $order->total;
+        $item->promoCode = $order->promoCode;
+        $item->discountAmount = $order->discountAmount;
+        $item->subtotalBeforeDiscount = $order->subtotalBeforeDiscount;
         $item->currency = $order->currency;
         $item->items = array_map($this->summarizeLine(...), json_decode($order->itemsJson));
         $item->itemsCount = array_sum(array_column($item->items, 'quantity'));

@@ -81,6 +81,18 @@ class Purchase
     #[ORM\Column(nullable: true)]
     public ?int $shippedAt = null;
 
+    #[ORM\Column(nullable: true)]
+    public ?int $promoCodeId = null;
+
+    #[ORM\Column(length: 64, nullable: true)]
+    public ?string $promoCode = null;
+
+    #[ORM\Column(type: 'bigint')]
+    public int $subtotalBeforeDiscount = 0;
+
+    #[ORM\Column(type: 'bigint')]
+    public int $discountAmount = 0;
+
     public function getId(): ?int
     {
         return $this->id;

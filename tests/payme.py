@@ -21,7 +21,8 @@ def verify_payme(call, admin, buyer, pid, delivery, place, check_notifications, 
 
     admin('/settings','PATCH',{'paymentMethods':['cash','payme']})
     call('/cart/items/'+str(pid),'PUT',{'quantity':1},buyer)
-    quote = call('/checkout/quote','POST',dict(address='Payme street',delivery=delivery['id'],payment='payme'),buyer)
+    admin('/promo-codes','POST',dict(code='PAY1000',discountType='fixed_amount',discountValue=1000),201)
+    quote = call('/checkout/quote','POST',dict(address='Payme street',delivery=delivery['id'],payment='payme',promoCode='PAY1000'),buyer)
     assert {p['id'] for p in quote['payments']} == {'payme','cash'}
     order = place(buyer,quote,secrets.token_hex(12))
     assert stock() == 0 and order['paymentTestMode']
@@ -31,12 +32,12 @@ def verify_payme(call, admin, buyer, pid, delivery, place, check_notifications, 
     oid = str(order['id'])
     path = '/orders/'+oid
     params = base64.b64decode(url[len(prefix):], validate=True).decode()
-    assert params == f'm=sandbox-shop;ac.order_id={oid};a=26000;c=http://127.0.0.1:18511/orders/{oid}', params
+    assert params == f'm=sandbox-shop;ac.order_id={oid};a=25000;c=http://127.0.0.1:18511/orders/{oid}', params
     admin(path+'/transitions','POST',dict(transition='pack',version=1),409)
-    check = dict(amount=26000, account=dict(order_id=oid))
+    check = dict(amount=25000, account=dict(order_id=oid))
     rpc('CheckPerformTransaction',check,-32504,key='wrong')
-    rpc('CheckPerformTransaction',dict(check,amount=26001),-31001)
-    rpc('CheckPerformTransaction',dict(check,amount='26000'),-31001)
+    rpc('CheckPerformTransaction',dict(check,amount=26000),-31001)
+    rpc('CheckPerformTransaction',dict(check,amount='25000'),-31001)
     rpc('CheckPerformTransaction',dict(check,currency='USD'),-31050)
     rpc('CheckPerformTransaction',dict(check,account=dict(order_id='999999')),-31050)
     assert rpc('CheckPerformTransaction',check)['allow']
@@ -65,7 +66,7 @@ def verify_payme(call, admin, buyer, pid, delivery, place, check_notifications, 
     rpc('CheckPerformTransaction',check,-31050)
     receipt = call(path,token=buyer)
     assert receipt['paymentStatus'] == 'paid' and receipt['version'] == 2 and not receipt['paymentUrl']
-    assert 'transactions' not in receipt and stock() == 0 and admin('/analytics')['revenue'] == 73500
+    assert 'transactions' not in receipt and stock() == 0 and admin('/analytics')['revenue'] == 72500
     check_notifications(order,['placed','paid'])
     admin(path+'/transitions','POST',dict(transition='cancel',version=2),409)
     refund = dict(ref,reason=5)
@@ -85,7 +86,7 @@ def verify_payme(call, admin, buyer, pid, delivery, place, check_notifications, 
     quote = call('/checkout/quote','POST',dict(address='Payme street',delivery=delivery['id'],payment='payme'),buyer)
     shipped = place(buyer,quote,secrets.token_hex(12))
     shipment = '/orders/'+str(shipped['id'])
-    current = dict(attempt,id=secrets.token_hex(12),time=int(time.time()*1000),account={'order_id':str(shipped['id'])})
+    current = dict(attempt,amount=26000,id=secrets.token_hex(12),time=int(time.time()*1000),account={'order_id':str(shipped['id'])})
     rpc('CreateTransaction',dict(current,time=current['time']-43201000),-31008)
     rpc('CreateTransaction',current)
     tx = dict(id=current['id'])

@@ -38,3 +38,9 @@ GET /api/sitemap.xml is public. Proxy it at /sitemap.xml on the storefront origi
 Recovery links use /reset#token=... to keep credentials out of HTTP requests. Payme callbacks to the browser and order emails use /orders/{id}. The storefront must serve its entry HTML for direct page requests.
 
 Buyurtmalarim renders each order summary’s items array with quantity, product name and the purchased variantLabel when available. Older summaries without items still display the order header and item count.
+
+## Checkout discounts
+
+POST /checkout/quote accepts optional promoCode alongside address, delivery and payment. Omit the field to remove it. The response includes promoCode (trimmed uppercase string or null), subtotalBeforeDiscount, discountAmount (positive savings or zero), deliveryFee and total. All amounts are integer minor units. The minimum applies to merchandise only. Percentage savings round down to whole minor units before applying the optional cap. Savings cannot exceed merchandise. Shipping is then added. Item amounts remain undiscounted.
+
+POST /orders accepts quoteId and optional promoCode matching the quoted code. Use the same Idempotency-Key on retries. The API recalculates before placement. A changed price or mismatching code requires a fresh quote (409). Quote and placement reject client-supplied amounts. Promo errors return HTTP 422 with code and detail. Codes are promo_invalid, promo_inactive, promo_not_started, promo_expired, promo_minimum, promo_exhausted and promo_customer_limit. Remove the code or correct it before continuing. Customer order summaries and both order detail views preserve promoCode, discountAmount and subtotalBeforeDiscount. See [administration and redemption rules](promo_code.md).
