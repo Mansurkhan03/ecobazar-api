@@ -8,11 +8,13 @@ use App\Component\Payment\PaymePaymentProvider;
 use App\Component\Payment\Providers;
 use App\Component\PaymentTransaction\Ledger;
 use App\Component\ProductVariant\Inventory;
+use App\Component\PromoCode\Promotions;
 use App\Component\Purchase\OrderHistory;
 use App\Component\Purchase\OrderStatusChanged;
 use App\Component\Purchase\Shipment;
 use App\Entity\Delivery;
 use App\Entity\Product;
+use App\Entity\PromoCode;
 use App\Entity\Purchase;
 use App\Entity\Quote;
 use App\Entity\User;
@@ -32,11 +34,11 @@ use function time;
 
 final readonly class Orders
 {
-    public function __construct(private Inventory $inventory, private Catalog $catalog, private Records $rows, private Carts $carts, private Providers $providers, private OrderHistory $history, private Transactions $transactions, private PaymePaymentProvider $payme, private Ledger $ledger)
+    public function __construct(private Promotions $promotions, private Inventory $inventory, private Catalog $catalog, private Records $rows, private Carts $carts, private Providers $providers, private OrderHistory $history, private Transactions $transactions, private PaymePaymentProvider $payme, private Ledger $ledger)
     {
     }
 
-    public function calculate(User $user, string $address, int $delivery, string $payment): object
+    public function calculate(User $user, string $address, int $delivery, string $payment, ?string $code): object
     {
         $result = new stdClass();
         $result->currency = $this->catalog->currency();
@@ -76,6 +78,23 @@ final readonly class Orders
 
         if ($result->items === []) {
             throw new ConflictHttpException('Your cart is empty.');
+        }
+
+        if ($result->total > 9007199254740991) {
+            throw new ConflictHttpException('Cart subtotal exceeds the supported maximum.');
+        }
+
+        $result->subtotalBeforeDiscount = $result->total;
+        $result->promoCode = $code;
+        $result->promoCodeId = null;
+        $result->discountAmount = 0;
+
+        if ($code !== null) {
+            $promo = $this->promotions->findEligible($code, $user->getId(), $result->total);
+            $result->promoCodeId = $promo->id;
+            $result->discountAmount = $this->promotions->discount($promo, $result->total);
+            $result->total -= $result->discountAmount;
+            $result->lines[] = $this->line('Discount (' . $code . ')', -$result->discountAmount);
         }
 
         foreach ($this->rows->list(Delivery::class, 'enabled', true) as $method) {
@@ -123,7 +142,8 @@ final readonly class Orders
     public function quote(User $user, object $input): object
     {
         $address = Input::text($input->address ?? null, 'address', 2000);
-        $view = $this->calculate($user, $address, (int) ($input->delivery ?? 0), (string) ($input->payment ?? ''));
+        $code = isset($input->promoCode) ? $this->promotions->normalize($input->promoCode) : null;
+        $view = $this->calculate($user, $address, (int) ($input->delivery ?? 0), (string) ($input->payment ?? ''), $code);
         $view->id = null;
 
         if ($view->delivery !== '' && $view->payment !== '') {
@@ -132,6 +152,8 @@ final readonly class Orders
             $quote->address = $address;
             $quote->delivery = $view->delivery;
             $quote->payment = $view->payment;
+            $quote->promoCode = $view->promoCode;
+            $quote->promoCodeId = $view->promoCodeId;
             unset($view->id);
             $quote->fingerprint = hash('sha256', json_encode($view, JSON_THROW_ON_ERROR));
             $quote->expires = time() + 900;
@@ -139,10 +161,12 @@ final readonly class Orders
             $view->id = $quote->id;
         }
 
+        unset($view->promoCodeId);
+
         return $view;
     }
 
-    public function place(User $user, int $quoteId, string $key): object
+    public function place(User $user, int $quoteId, string $key, mixed $code = null): object
     {
         foreach ($this->rows->list(Purchase::class, 'owner', $user->getId()) as $prior) {
             if ($prior->requestKey === $key && $prior->quoteId !== $quoteId) {
@@ -160,7 +184,11 @@ final readonly class Orders
             throw new NotFoundHttpException();
         }
 
-        $current = $this->calculate($user, $quote->address, $quote->delivery, $quote->payment);
+        if ($code !== null && $this->promotions->normalize($code) !== $quote->promoCode) {
+            throw new ConflictHttpException('Promo code changed. Request a new quote.');
+        }
+
+        $current = $this->calculate($user, $quote->address, $quote->delivery, $quote->payment, $quote->promoCode);
 
         if ($quote->expires < time() || hash('sha256', json_encode($current, JSON_THROW_ON_ERROR)) !== $quote->fingerprint) {
             throw new ConflictHttpException('Your quote changed or expired. Review the latest total.');
@@ -178,6 +206,15 @@ final readonly class Orders
         $order->itemsJson = json_encode($current->items, JSON_THROW_ON_ERROR);
         $order->currency = $current->currency;
         $order->total = $current->total;
+        $order->promoCodeId = $quote->promoCodeId;
+        $order->promoCode = $current->promoCode;
+        $order->subtotalBeforeDiscount = $current->subtotalBeforeDiscount;
+        $order->discountAmount = $current->discountAmount;
+
+        if ($order->promoCodeId !== null) {
+            $this->promotions->redeem($this->rows->get(PromoCode::class, $order->promoCodeId));
+        }
+
         $order->deliveryFee = $current->deliveryFee;
         $order->deliveryMethod = $current->deliveryMethod;
         $order->payment = $quote->payment;
@@ -224,7 +261,7 @@ final readonly class Orders
     public function view(Purchase $order): object
     {
         $view = (object) get_object_vars($order);
-        unset($view->owner, $view->quoteId, $view->requestKey, $view->itemsJson);
+        unset($view->promoCodeId, $view->owner, $view->quoteId, $view->requestKey, $view->itemsJson);
         $view->number = $order->reference;
         $view->orderUrl = $this->history->getTrackingUrl($order);
         $view->trackingUrl = $order->trackingUrl ?? $view->orderUrl;

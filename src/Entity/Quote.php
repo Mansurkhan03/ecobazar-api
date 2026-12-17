@@ -33,6 +33,12 @@ class Quote
     #[ORM\Column(type: 'integer')]
     public int $expires = 0;
 
+    #[ORM\Column(nullable: true)]
+    public ?int $promoCodeId = null;
+
+    #[ORM\Column(length: 64, nullable: true)]
+    public ?string $promoCode = null;
+
     public function getId(): ?int
     {
         return $this->id;

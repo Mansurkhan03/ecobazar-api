@@ -205,6 +205,8 @@ verify_payme(call, admin, buyer, pid, delivery, place, check_notifications, owne
 verify_returns(call, admin, owner, buyer, other, order, pid, mailbox)
 from inventory import verify_inventory
 verify_inventory(call, admin, buyer, pid, quote, place)
+from promos import verify_promos
+verify_promos(call, admin, owner, buyer, other, pid, delivery)
 admin('/products/'+str(pid),'PATCH',{'published':False})
 call('/products/'+str(pid),expected=404)
 assert call('/orders/'+str(order['id']),token=buyer)['items'][0]['price']==21500

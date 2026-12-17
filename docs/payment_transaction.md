@@ -9,3 +9,5 @@ Configure PAYME_MERCHANT_ID, PAYME_MERCHANT_KEY and PAYME_TEST_MODE=1 in private
 Protocol references: https://developer.help.paycom.uz/metody-merchant-api/ and https://developer.help.paycom.uz/initsializatsiya-platezhey/otpravka-cheka-po-metodu-get/
 
 See [tracking](fulfillment.md), [returns and inspection](return_request.md) and [refund records](refund.md) for post-sale rules and payloads.
+
+See [promo codes](promo_code.md) and [checkout discounts](storefront-contract.md#checkout-discounts). Payment and refundable balances use the final discounted order total including shipping.

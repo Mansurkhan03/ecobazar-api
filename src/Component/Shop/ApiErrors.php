@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Component\Shop;
 
+use App\Component\PromoCode\PromoError;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use stdClass;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -37,6 +38,10 @@ final class ApiErrors
         if ($error instanceof UniqueConstraintViolationException) {
             $status = 409;
             $body->detail = 'This record already exists.';
+        }
+
+        if ($error instanceof PromoError) {
+            $body->code = $error->reason;
         }
 
         if ($error instanceof InvalidField) {
