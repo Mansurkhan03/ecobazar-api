@@ -55,6 +55,14 @@ def check_notifications(receipt, statuses):
         body = mailbox('message/'+entry['ID'])['Text']
         assert all(value in body for value in (receipt['number'], status, receipt['trackingUrl']))
 
+call("/metrics", expected=403)
+metrics_header = {"X-Metrics-Token":"isolated-test-token"}
+baseline = call("/metrics", extra=metrics_header)
+assert baseline["database"] and baseline["mailer"]
+call("/orders", "POST", {}, expected=401)
+counters = call("/metrics", extra=metrics_header)["checkout"]
+assert counters["failures"] == baseline["checkout"]["failures"] + 1
+assert counters["rate"] == counters["failures"] / counters["attempts"]
 owner=login(admin_email)
 assert 'ROLE_ADMIN' in call('/me',token=owner)['roles']
 def admin(path,method='GET',data=None,expected=200):

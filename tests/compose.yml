@@ -7,6 +7,8 @@ services:
   php:
     environment:
       APP_ENV: dev
+      METRICS_TOKEN: isolated-test-token
+      METRICS_FILE: /tmp/checkout-metrics.json
       DATABASE_URL: "mysql://ecobazar:${DATABASE_PASSWORD}@db:3306/ecobazar_api"
       SHOP_CURRENCY: UZS
       SHOP_SECURE_COOKIES: "0"

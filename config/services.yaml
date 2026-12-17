@@ -4,6 +4,9 @@
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
+    shop.metrics_token: "%env(default::METRICS_TOKEN)%"
+    shop.metrics_path: "%env(default:shop.metrics_default:METRICS_FILE)%"
+    shop.metrics_default: "%kernel.project_dir%/var/checkout-metrics.json"
     shop.smtp_host: '%env(SMTP_HOST)%'
     shop.smtp_port: '%env(SMTP_PORT)%'
     shop.smtp_user: '%env(SMTP_USER)%'
