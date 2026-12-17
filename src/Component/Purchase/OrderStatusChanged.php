@@ -11,6 +11,9 @@ final readonly class OrderStatusChanged
         public string $number,
         public string $status,
         public string $trackingUrl,
+        public ?string $carrier = null,
+        public ?string $trackingNumber = null,
+        public ?string $carrierUrl = null,
     ) {
     }
 }

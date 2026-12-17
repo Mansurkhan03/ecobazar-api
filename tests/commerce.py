@@ -1,5 +1,6 @@
 """Run against an isolated local test stack. Creates unique fixtures."""
 from payme import verify_payme
+from returns import verify_returns
 import base64
 import concurrent.futures
 import http.cookiejar
@@ -54,7 +55,7 @@ def check_notifications(receipt, statuses):
         entry = next(m for m in matches if m['Subject'].endswith(status))
         assert [r['Address'] for r in entry['To']] == [f'customer-{tag}@example.test']
         body = mailbox('message/'+entry['ID'])['Text']
-        assert all(value in body for value in (receipt['number'], status, receipt['trackingUrl']))
+        assert all(value in body for value in (receipt['number'], status, receipt['orderUrl']))
 
 call("/metrics", expected=403)
 metrics_header = {"X-Metrics-Token":"isolated-test-token"}
@@ -126,7 +127,22 @@ assert summary['status']=='placed' and summary['createdAt'].endswith('+00:00')
 check_notifications(order, ['placed'])
 oid='/orders/'+str(order['id'])+'/transitions'
 for action in ['pack','ship','deliver']:
-    order=admin(oid,'POST',{'version':order['version'],'transition':action})
+    fields=dict(version=order['version'],transition=action)
+    if action=='ship':
+        for url in ['javascript:alert(1)','//example.test','https://','ftp://example.test','https://user@host.test/']:
+            admin(oid,'POST',dict(fields,trackingUrl=url),422)
+        fields.update(carrier='Courier',trackingNumber='UZ-123',trackingUrl='https://carrier.example/UZ-123')
+    order=admin(oid,'POST',fields)
+    if action=='ship':
+        detail=call('/orders/'+str(order['id']),token=buyer)
+        assert detail['trackingNumber']=='UZ-123' and detail['shippedAt']
+        sent=next(m for m in mailbox('messages')['messages'] if m['Subject'].endswith('shipped'))
+        body=mailbox('message/'+sent['ID'])['Text']
+        assert all(v in body for v in ['Courier','UZ-123',fields['trackingUrl'],detail['orderUrl']])
+        call('/orders/'+str(order['id'])+'/returns','POST',dict(items=[]),buyer,409)
+        order=admin(oid,'POST',dict(version=order['version'],transition='tracking',trackingNumber='UZ-124',trackingUrl='http://carrier.example/UZ-124'))
+        assert order['shippedAt']==detail['shippedAt'] and order['trackingNumber']=='UZ-124'
+        print('Verified shipment URL validation, email, tracking API and updates.')
     check_notifications(order, ['placed'] if action=='pack' else ['placed','shipped'])
 assert order['paymentStatus']=='paid'
 metrics=admin('/analytics')
@@ -168,7 +184,8 @@ for page,item in enumerate(history['items'],1):
 assert call('/orders?limit=1&page=5',token=buyer)['items']==[]
 assert not {o['id'] for o in call('/orders',token=other)['items']}.intersection(o['id'] for o in history['items'])
 print('Verified order history, customer isolation, placement and shipment emails.')
-verify_payme(call, admin, buyer, pid, delivery, place, check_notifications)
+verify_payme(call, admin, buyer, pid, delivery, place, check_notifications, owner)
+verify_returns(call, admin, owner, buyer, other, order, pid, mailbox)
 admin('/products/'+str(pid),'PATCH',{'published':False})
 call('/products/'+str(pid),expected=404)
 assert call('/orders/'+str(order['id']),token=buyer)['items'][0]['price']==21500

@@ -9,6 +9,7 @@ use App\Component\Payment\Providers;
 use App\Component\PaymentTransaction\Ledger;
 use App\Component\Purchase\OrderHistory;
 use App\Component\Purchase\OrderStatusChanged;
+use App\Component\Purchase\Shipment;
 use App\Entity\Delivery;
 use App\Entity\Product;
 use App\Entity\Purchase;
@@ -197,7 +198,7 @@ final readonly class Orders
         $this->rows->save($order);
 
         if ($order->status === 'placed' || $order->status === 'shipped') {
-            $this->transactions->afterCommit(new OrderStatusChanged($order->customerEmail, $order->reference, $order->status, $this->history->getTrackingUrl($order)));
+            $this->transactions->afterCommit(new OrderStatusChanged($order->customerEmail, $order->reference, $order->status, $this->history->getTrackingUrl($order), $order->carrier, $order->trackingNumber, $order->trackingUrl));
         }
     }
 
@@ -206,7 +207,8 @@ final readonly class Orders
         $view = (object) get_object_vars($order);
         unset($view->owner, $view->quoteId, $view->requestKey, $view->itemsJson);
         $view->number = $order->reference;
-        $view->trackingUrl = $this->history->getTrackingUrl($order);
+        $view->orderUrl = $this->history->getTrackingUrl($order);
+        $view->trackingUrl = $order->trackingUrl ?? $view->orderUrl;
         $view->items = json_decode($order->itemsJson);
         $view->allowedTransitions = match ($order->status) {
             'placed' => ['pack', 'cancel'],
@@ -257,6 +259,14 @@ final readonly class Orders
     {
         $action = $input->transition ?? '';
 
+        if ($action === 'tracking' && $order->status === 'shipped' && ($input->version ?? null) === $order->version) {
+            Shipment::update($order, $input);
+            $order->version++;
+            $this->rows->save($order);
+
+            return $this->view($order);
+        }
+
         if (($input->version ?? null) !== $order->version || !in_array($action, $this->view($order)->allowedTransitions, true)) {
             throw new ConflictHttpException('Order state changed.');
         }
@@ -270,6 +280,10 @@ final readonly class Orders
         $order->status = match ($action) {
             'pack' => 'packing', 'ship' => 'shipped', 'deliver' => 'delivered'
         };
+
+        if ($action === 'ship') {
+            Shipment::update($order, $input);
+        }
 
         if ($action === 'deliver') {
             $this->providers->get($order->payment)->handleDelivery($order);

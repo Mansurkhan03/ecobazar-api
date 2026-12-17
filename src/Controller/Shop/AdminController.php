@@ -6,6 +6,8 @@ namespace App\Controller\Shop;
 
 use App\Component\Media\Uploads;
 use App\Component\PaymentTransaction\Ledger;
+use App\Component\Refund\Refunds;
+use App\Component\ReturnRequest\Returns;
 use App\Component\Shop\{Administration, Analytics, Catalog, Input, Orders, Records};
 use App\Controller\Base\AbstractController;
 use App\Entity\{Category, Purchase, Review};
@@ -58,7 +60,7 @@ final class AdminController extends AbstractController
     }
 
     #[Route('/{resource}/{id<\d+>}', requirements: ['resource' => 'products|categories|delivery|content|orders|reviews'], methods: ['GET','PATCH','DELETE'])]
-    public function manage(string $resource, int $id, Request $request, Administration $admin, Records $rows, Ledger $ledger): JsonResponse
+    public function manage(string $resource, int $id, Request $request, Administration $admin, Records $rows, Ledger $ledger, Returns $returns, Refunds $refunds): JsonResponse
     {
         if ($request->isMethod('DELETE')) {
             $admin->delete($resource, $id);
@@ -69,6 +71,9 @@ final class AdminController extends AbstractController
 
         if ($resource === 'orders') {
             $view->transactions = $ledger->getHistory($id);
+            $order = $rows->get(Purchase::class, $id);
+            $returns->describe($order, $view, true);
+            $refunds->describe($order, $view, true);
         }
 
         return new JsonResponse($view);
@@ -77,7 +82,7 @@ final class AdminController extends AbstractController
     #[Route('/orders/{id<\d+>}/transitions', methods: ['POST'])]
     public function transition(int $id, Request $request, Orders $orders, Records $rows): JsonResponse
     {
-        return new JsonResponse($orders->transition($rows->get(Purchase::class, $id), Input::read($request, 'transition', 'version')));
+        return new JsonResponse($orders->transition($rows->get(Purchase::class, $id), Input::read($request, 'transition', 'version', 'carrier', 'trackingNumber', 'trackingUrl')));
     }
 
     #[Route('/reviews/{id<\d+>}/moderation', methods: ['POST'])]

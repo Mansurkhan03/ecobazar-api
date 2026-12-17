@@ -28,7 +28,7 @@
 '/admin/products/{id}': {get: [], patch: [name, categoryId, description, price, currency, stock, unit, published, imageIds]}
 /admin/orders: {get: []}
 '/admin/orders/{id}': {get: []}
-'/admin/orders/{id}/transitions': {post: [transition, version]}
+'/admin/orders/{id}/transitions': {post: [transition, version, carrier, trackingNumber, trackingUrl]}
 /admin/reviews: {get: []}
 '/admin/reviews/{id}': {get: [], delete: []}
 '/admin/reviews/{id}/moderation': {post: [decision]}
@@ -36,3 +36,8 @@
 '/admin/delivery/{id}': {get: [], patch: [name, fee, currency, serviceArea, enabled], delete: []}
 /admin/content: {get: [], post: [slug, title, body, published]}
 '/admin/content/{id}': {get: [], patch: [slug, title, body, published], delete: []}
+'/orders/{id}/returns': {post: [customerNotes, items]}
+/admin/returns: {get: []}
+'/admin/returns/{id}/transitions': {post: [transition, inspectionNotes, items]}
+'/admin/orders/{id}/refunds': {post: [amount, currency, provider, reason, status, returnId, providerRefundId]}
+'/admin/refunds/{id}': {patch: [status, providerRefundId]}

@@ -69,6 +69,18 @@ class Purchase
     #[ORM\Column(type: 'string')]
     public string $requestKey = '';
 
+    #[ORM\Column(nullable: true)]
+    public ?string $carrier = null;
+
+    #[ORM\Column(nullable: true)]
+    public ?string $trackingNumber = null;
+
+    #[ORM\Column(type: 'text', nullable: true)]
+    public ?string $trackingUrl = null;
+
+    #[ORM\Column(nullable: true)]
+    public ?int $shippedAt = null;
+
     public function getId(): ?int
     {
         return $this->id;
