@@ -26,7 +26,7 @@ final readonly class OrderHistory
 
     public function getTrackingUrl(Purchase $order): string
     {
-        return rtrim($this->parameters->getString('shop.frontend'), '/') . '/#/orders/' . $order->id;
+        return rtrim($this->parameters->getString('shop.frontend'), '/') . '/orders/' . $order->id;
     }
 
     public function listOrders(User $user, int $page, int $limit): object

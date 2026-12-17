@@ -26,6 +26,7 @@ use function hash;
 use function is_string;
 use function mb_strtolower;
 use function random_bytes;
+use function rtrim;
 use function strlen;
 use function time;
 
@@ -109,7 +110,7 @@ final readonly class Accounts
         $record->expires = time() + 900;
         $record->digest = hash('sha256', $token);
         $this->rows->save($record);
-        $link = $this->params->getString('shop.frontend') . '/#/reset?token=' . $token;
+        $link = rtrim($this->params->getString('shop.frontend'), '/') . '/reset#token=' . $token;
         $this->mailer->send($user->getEmail(), $link);
     }
 
