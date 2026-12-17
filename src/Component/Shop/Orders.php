@@ -204,8 +204,20 @@ final readonly class Orders
     {
         $this->rows->save($order);
 
-        if ($order->status === 'placed' || $order->status === 'shipped') {
-            $this->transactions->afterCommit(new OrderStatusChanged($order->customerEmail, $order->reference, $order->status, $this->history->getTrackingUrl($order), $order->carrier, $order->trackingNumber, $order->trackingUrl));
+        if (in_array($order->status, ['placed', 'shipped', 'delivered'], true)) {
+            $this->transactions->afterCommit(new OrderStatusChanged(
+                recipient: $order->customerEmail,
+                number: $order->reference,
+                status: $order->status,
+                trackingUrl: $this->history->getTrackingUrl($order),
+                carrier: $order->carrier,
+                trackingNumber: $order->trackingNumber,
+                carrierUrl: $order->trackingUrl,
+                total: $order->total,
+                currency: $order->currency,
+                payment: $order->payment,
+                deliveredAt: $order->status === 'delivered' ? time() : null,
+            ));
         }
     }
 

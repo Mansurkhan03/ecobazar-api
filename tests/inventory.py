@@ -28,6 +28,9 @@ def verify_inventory(call, admin, buyer, pid, quote, place):
     assert q['items']==order['items']
     assert [v['stockQuantity'] for v in admin(variants)] == [0,1]
     admin(path,'PATCH',dict(sku='UPDATED',label='New',isActive=False))
+    summary = next(o for o in call('/orders', token=buyer)['items'] if o['id'] == order['id'])
+    assert summary['items'] == [{k: i[k] for k in ('name', 'quantity', 'variantLabel')} for i in order['items']]
+    assert sorted(i['variantLabel'] for i in summary['items']) == ['1 kg', '500 g']
     line = next(i for i in call('/orders/'+str(order['id']),token=buyer)['items'] if i['variantId']==vid)
     assert (line['sku'],line['variantLabel'],line['price'])==('APPLE-500G','500 g',13500)
     assert [r['id'] for r in admin(low)['items']] == [primary['id']]

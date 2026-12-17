@@ -36,3 +36,5 @@ See [tracking](fulfillment.md), [returns and inspection](return_request.md) and 
 GET /api/sitemap.xml is public. Proxy it at /sitemap.xml on the storefront origin. Set STOREFRONT_URL to that origin, without a path. The sitemap includes the home page, visible categories at /shop?category=..., and published products in the current currency with visible categories and active packs at /product/{id}. Out-of-stock packs remain discoverable. HTTP caches may reuse the XML for five minutes. Last modification timestamps come from catalog rows, including changes to pack availability. Migration 20261217000400 establishes their initial timestamp.
 
 Recovery links use /reset#token=... to keep credentials out of HTTP requests. Payme callbacks to the browser and order emails use /orders/{id}. The storefront must serve its entry HTML for direct page requests.
+
+Buyurtmalarim renders each order summary’s items array with quantity, product name and the purchased variantLabel when available. Older summaries without items still display the order header and item count.

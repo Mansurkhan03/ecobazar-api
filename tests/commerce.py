@@ -57,6 +57,15 @@ def check_notifications(receipt, statuses):
         assert [r['Address'] for r in entry['To']] == [f'customer-{tag}@example.test']
         body = mailbox('message/'+entry['ID'])['Text']
         assert all(value in body for value in (receipt['number'], status, receipt['orderUrl']))
+        if status == 'placed':
+            major, minor = divmod(receipt['total'], 100)
+            assert f'Order total: {major}.{minor:02d} UZS' in body, body
+            if receipt['payment'] == 'cash':
+                assert 'Cash on Delivery (COD) confirmed' in body and 'pay the courier' in body
+            else:
+                assert 'Payme selected' in body and 'COD' not in body
+        if status == 'delivered':
+            assert re.search(r'Delivered at \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC', body), body
 
 call("/metrics", expected=403)
 metrics_header = {"X-Metrics-Token":"isolated-test-token"}
@@ -145,7 +154,13 @@ for action in ['pack','ship','deliver']:
         order=admin(oid,'POST',dict(version=order['version'],transition='tracking',trackingNumber='UZ-124',trackingUrl='http://carrier.example/UZ-124'))
         assert order['shippedAt']==detail['shippedAt'] and order['trackingNumber']=='UZ-124'
         print('Verified shipment URL validation, email, tracking API and updates.')
-    check_notifications(order, ['placed'] if action=='pack' else ['placed','shipped'])
+    if action == 'deliver':
+        admin(oid, 'POST', fields, 409)
+        admin(oid, 'POST', dict(fields, version=order['version']), 409)
+        check_notifications(order, ['placed', 'shipped', 'delivered'])
+        print('Verified COD total, instructions and one delivery email after both retries.')
+    else:
+        check_notifications(order, ['placed'] if action=='pack' else ['placed','shipped'])
 assert order['paymentStatus']=='paid'
 metrics=admin('/analytics')
 assert metrics['revenue']==47500 and metrics['orders']==1 and metrics['units']==2
