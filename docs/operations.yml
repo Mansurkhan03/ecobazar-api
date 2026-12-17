@@ -12,7 +12,7 @@
 /wishlist: {get: []}
 '/wishlist/{id}': {put: [], delete: []}
 /cart: {get: []}
-'/cart/items/{id}': {put: [quantity]}
+'/cart/items/{id}': {put: [quantity, variantId]}
 /checkout/quote: {post: [address, delivery, payment]}
 /payments/payme/webhook: {post: [jsonrpc, id, method, params]}
 /orders: {get: [], post: [quoteId]}
@@ -24,8 +24,8 @@
 /admin/settings: {get: [], patch: [storeName, contactEmail, contactPhone, currency, paymentMethods]}
 /admin/categories: {get: [], post: [name, visible]}
 '/admin/categories/{id}': {get: [], patch: [name, visible], delete: []}
-/admin/products: {get: [], post: [name, categoryId, description, price, currency, stock, unit, published, imageIds]}
-'/admin/products/{id}': {get: [], patch: [name, categoryId, description, price, currency, stock, unit, published, imageIds]}
+/admin/products: {get: [], post: [name, categoryId, description, price, currency, stock, unit, published, imageIds, variants]}
+'/admin/products/{id}': {get: [], patch: [name, categoryId, description, price, currency, stock, unit, published, imageIds, variants]}
 /admin/orders: {get: []}
 '/admin/orders/{id}': {get: []}
 '/admin/orders/{id}/transitions': {post: [transition, version, carrier, trackingNumber, trackingUrl]}
@@ -41,3 +41,9 @@
 '/admin/returns/{id}/transitions': {post: [transition, inspectionNotes, items]}
 '/admin/orders/{id}/refunds': {post: [amount, currency, provider, reason, status, returnId, providerRefundId]}
 '/admin/refunds/{id}': {patch: [status, providerRefundId]}
+
+'/admin/products/{id}/variants': {get: [], post: [sku, label, unit, price, stockQuantity, lowStockThreshold, isActive, sortOrder]}
+'/admin/variants/{id}': {patch: [sku, label, unit, price, lowStockThreshold, isActive, sortOrder]}
+'/admin/variants/{id}/adjust-stock': {post: [quantityDelta, reason, note]}
+/admin/inventory/low-stock: {get: []}
+/admin/inventory/movements: {get: []}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Component\Shop;
 
 use App\Component\Core\ParameterGetter;
+use App\Component\ProductVariant\Inventory;
 use App\Entity\CartLine;
 use App\Entity\Product;
 use App\Entity\User;
@@ -21,7 +22,7 @@ use function random_bytes;
 
 final readonly class Carts
 {
-    public function __construct(private Catalog $catalog, private Records $rows, private ParameterGetter $parameters)
+    public function __construct(private Inventory $inventory, private Catalog $catalog, private Records $rows, private ParameterGetter $parameters)
     {
     }
 
@@ -55,12 +56,13 @@ final readonly class Carts
         return $this->rows->list(CartLine::class, 'owner', $owner);
     }
 
-    public function put(string $owner, int $id, int $quantity): void
+    public function put(string $owner, int $id, int $quantity, ?int $variantId = null): void
     {
+        $variant = $this->inventory->resolve($id, $variantId);
         $found = null;
 
         foreach ($this->lines($owner) as $line) {
-            if ($line->productId === $id) {
+            if ($line->variantId === $variant->id) {
                 $found = $line;
             }
         }
@@ -73,13 +75,16 @@ final readonly class Carts
             return;
         }
 
-        if ($quantity > $this->catalog->product($id)->stock) {
+        $this->catalog->product($id);
+
+        if (!$variant->isActive || $quantity > $variant->stockQuantity) {
             Input::reject('quantity');
         }
 
         $line = $found ?? $this->rows->createCartLine();
         $line->owner = $owner;
         $line->productId = $id;
+        $line->variantId = $variant->id;
         $line->quantity = $quantity;
         $this->rows->save($line);
     }
@@ -91,16 +96,18 @@ final readonly class Carts
         foreach ($this->lines($this->owner($request, null)) as $guest) {
             $p = $this->rows->find(Product::class, $guest->productId);
 
-            if ($p !== null && $this->catalog->isPublic($p)) {
+            $variant = $this->inventory->resolve($guest->productId, $guest->variantId);
+
+            if ($variant->isActive && $p !== null && $this->catalog->isPublic($p)) {
                 $quantity = $guest->quantity;
 
                 foreach ($this->lines($owner) as $line) {
-                    if ($line->productId === $p->id) {
+                    if ($line->variantId === $guest->variantId) {
                         $quantity += $line->quantity;
                     }
                 }
 
-                $this->put($owner, $p->id, min($quantity, $p->stock));
+                $this->put($owner, $p->id, min($quantity, $variant->stockQuantity), $variant->id);
             }
 
             $this->rows->remove($guest);
@@ -117,11 +124,20 @@ final readonly class Carts
             $item = new stdClass();
             $item->product = $this->catalog->project($p, $request);
 
-            if (!$this->catalog->isPublic($p)) {
+            $variant = $this->inventory->resolve($p->id, $line->variantId);
+            $item->variantId = $item->product->variantId = $variant->id;
+            $item->sku = $item->product->sku = $variant->sku;
+            $item->variantLabel = $item->product->variantLabel = $variant->label;
+            $item->product->stock = $variant->stockQuantity;
+            $item->product->price = $variant->price;
+            $item->product->unit = $variant->unit;
+
+            if (!$variant->isActive || !$this->catalog->isPublic($p)) {
                 $item->product->stock = 0;
                 $item->product->name = 'Unavailable product';
                 $item->product->description = '';
                 $item->product->images = [];
+                $item->product->variants = [];
             }
 
             $item->quantity = $line->quantity;

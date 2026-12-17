@@ -7,6 +7,7 @@ namespace App\Component\Shop;
 use App\Component\Payment\PaymePaymentProvider;
 use App\Component\Payment\Providers;
 use App\Component\PaymentTransaction\Ledger;
+use App\Component\ProductVariant\Inventory;
 use App\Component\Purchase\OrderHistory;
 use App\Component\Purchase\OrderStatusChanged;
 use App\Component\Purchase\Shipment;
@@ -31,7 +32,7 @@ use function time;
 
 final readonly class Orders
 {
-    public function __construct(private Catalog $catalog, private Records $rows, private Carts $carts, private Providers $providers, private OrderHistory $history, private Transactions $transactions, private PaymePaymentProvider $payme, private Ledger $ledger)
+    public function __construct(private Inventory $inventory, private Catalog $catalog, private Records $rows, private Carts $carts, private Providers $providers, private OrderHistory $history, private Transactions $transactions, private PaymePaymentProvider $payme, private Ledger $ledger)
     {
     }
 
@@ -52,18 +53,24 @@ final readonly class Orders
         foreach ($this->carts->lines('u:' . $user->getId()) as $line) {
             $p = $this->rows->get(Product::class, $line->productId);
 
-            if (!$this->catalog->isPublic($p) || $line->quantity > $p->stock || $p->currency !== $result->currency) {
+            $variant = $this->inventory->resolve($p->id, $line->variantId);
+
+            if (!$variant->isActive || !$this->catalog->isPublic($p) || $line->quantity > $variant->stockQuantity || $p->currency !== $result->currency) {
                 throw new ConflictHttpException('Cart availability changed. Update your cart.');
             }
 
             $item = new stdClass();
             $item->id = $p->id;
             $item->name = $p->name;
+            $item->orderItem = $variant->isDefault ? $p->id : -$variant->id;
+            $item->variantId = $variant->id;
+            $item->sku = $variant->sku;
+            $item->variantLabel = $variant->label;
             $item->quantity = $line->quantity;
-            $item->price = $p->price;
-            $item->amount = $p->price * $line->quantity;
+            $item->price = $variant->price;
+            $item->amount = $variant->price * $line->quantity;
             $result->items[] = $item;
-            $result->lines[] = $this->line($p->name . ' × ' . $line->quantity, $item->amount);
+            $result->lines[] = $this->line($p->name . ' · ' . $variant->label . ' × ' . $line->quantity, $item->amount);
             $result->total += $item->amount;
         }
 
@@ -177,11 +184,11 @@ final readonly class Orders
         $order->status = 'placed';
         $this->providers->get($order->payment)->initialize($order);
         $order->version = 1;
+        $this->rows->save($order);
 
         foreach ($current->items as $item) {
-            $product = $this->rows->get(Product::class, $item->id);
-            $product->stock -= $item->quantity;
-            $this->rows->save($product);
+            $variant = $this->inventory->resolve($item->id, $item->variantId ?? null);
+            $this->inventory->move($variant, -$item->quantity, 'sale', 'order', $order->id);
         }
 
         foreach ($this->carts->lines('u:' . $user->getId()) as $line) {
@@ -243,9 +250,8 @@ final readonly class Orders
     public function cancel(Purchase $order, bool $refund = false): void
     {
         foreach (json_decode($order->itemsJson) as $item) {
-            $product = $this->rows->get(Product::class, $item->id);
-            $product->stock += $item->quantity;
-            $this->rows->save($product);
+            $variant = $this->inventory->resolve($item->id, $item->variantId ?? null);
+            $this->inventory->move($variant, $item->quantity, 'order_cancellation', 'order', $order->id);
         }
 
         $order->status = 'cancelled';
