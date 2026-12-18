@@ -90,6 +90,52 @@ async function verifyRefundRetry(page) {
   console.log('Verified live refund retry after a committed response was dropped.')
 }
 
+async function verifyGuestCart(browser, site) {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const id = process.env.TEST_CART_PRODUCT
+  const api = process.env.SHOP_TEST_URL
+  const seed = await page.request.put(api + '/cart/items/' + id, {data:{quantity:2}})
+  expect(seed.status()).toBe(200)
+  const hold = Promise.withResolvers()
+  await page.route('**/api/cart', async route => {
+    const response = await route.fetch()
+    expect((await response.json()).items[0].quantity).toBe(2)
+    await hold.promise
+    await route.fulfill({response})
+  }, {times:1})
+  await page.goto(site + '/product/' + id)
+  const add = page.getByRole('button', {name:'Add to cart'})
+  await add.click()
+  hold.resolve()
+  await expect(page.getByRole('link', {name:'Cart (3)'})).toBeVisible()
+  await add.click({clickCount:3})
+  const cart = page.getByRole('link', {name:'Cart (6)'})
+  await expect(cart).toBeVisible()
+  await cart.click()
+  await page.reload()
+  await expect(page.getByRole('spinbutton', {name:'Quantity'})).toHaveValue('6')
+  const saved = await page.request.get(api + '/cart')
+  const line = (await saved.json()).items[0]
+  expect(line.quantity).toBe(6)
+  const other = await context.newPage()
+  await other.goto(site + '/cart')
+  const quantity = tab => tab.getByRole('spinbutton', {name:'Quantity'})
+  const increment = tab => tab.getByRole('button', {name:'Increase quantity'}).click()
+  await expect(quantity(other)).toHaveValue('6')
+  await increment(other)
+  await expect(quantity(other)).toHaveValue('7')
+  await increment(page)
+  await expect(quantity(page)).toHaveValue('8')
+  await other.getByRole('button', {name:'Remove'}).click()
+  await expect(other.getByRole('alert')).toContainText('changed elsewhere')
+  await expect(quantity(other)).toHaveValue('8')
+  await other.reload()
+  await expect(quantity(other)).toHaveValue('8')
+  await context.close()
+  console.log('Verified delayed guest cart hydration, three rapid adds, cross-tab increments and stale removal protection.')
+}
+
 async function run() {
   const servers = []
   let browser
@@ -106,6 +152,7 @@ async function run() {
     browser = await chromium.launch({executablePath: process.env.CHROME_BIN})
     const page = await browser.newPage()
     const site='http://127.0.0.1:18511'
+    await verifyGuestCart(browser, site)
     const product=site+'/product/'+process.env.TEST_PRODUCT
     const sitemap=await page.request.get(site+'/sitemap.xml')
     expect(sitemap.status()).toBe(200)

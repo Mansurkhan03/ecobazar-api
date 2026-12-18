@@ -194,8 +194,14 @@ final class CustomerController extends AbstractController
         $owner = $carts->owner($request, $security->getUser());
 
         if ($id !== null) {
-            $data = Input::read($request, 'quantity', 'variantId');
-            $carts->put($owner, $id, Input::number($data->quantity ?? null, 'quantity'), isset($data->variantId) ? Input::number($data->variantId, 'variantId', 1) : null);
+            $data = Input::read($request, 'quantity', 'variantId', 'expectedQuantity');
+            $carts->put(
+                $owner,
+                $id,
+                Input::number($data->quantity ?? null, 'quantity'),
+                isset($data->variantId) ? Input::number($data->variantId, 'variantId', 1) : null,
+                property_exists($data, 'expectedQuantity') ? Input::number($data->expectedQuantity, 'expectedQuantity') : null,
+            );
         }
 
         return $carts->attach($request, new JsonResponse($carts->view($owner, $request)));

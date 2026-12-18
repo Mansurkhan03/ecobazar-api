@@ -12,7 +12,7 @@
 /wishlist: {get: []}
 '/wishlist/{id}': {put: [], delete: []}
 /cart: {get: []}
-'/cart/items/{id}': {put: [quantity, variantId]}
+'/cart/items/{id}': {put: [quantity, variantId, expectedQuantity]}
 /checkout/quote: {post: [address, delivery, payment, promoCode]}
 /payments/payme/webhook: {post: [jsonrpc, id, method, params]}
 /orders: {get: [], post: [quoteId, promoCode, expectedTotal]}

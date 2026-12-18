@@ -103,11 +103,16 @@ url=call('/products/'+str(pid))['images'][0]
 assert urllib.request.urlopen(url).read()[8:12]==b'WEBP'
 delivery=admin('/delivery','POST',{'name':'Courier '+tag,'fee':3500,'currency':'UZS','serviceArea':'*','enabled':True},201)
 guest=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-call('/cart/items/'+str(pid),'PUT',{'quantity':2},client=guest)
+cart_path = '/cart/items/'+str(pid)
+call(cart_path, 'PUT', dict(quantity=2, expectedQuantity=0), client=guest)
+call(cart_path, 'PUT', dict(quantity=1, expectedQuantity=0), expected=409, client=guest)
+assert call('/cart', client=guest)['items'][0]['quantity'] == 2
 buyer=customer(tag,guest)
 other=customer(tag+'b')
 call('/admin/settings',token=buyer,expected=403)
 assert call('/cart',token=buyer)['items'][0]['quantity']==2
+from cart_sync import verify_cart_sync
+verify_cart_sync(call, other, pid)
 call('/products/'+str(pid)+'/reviews','POST',{'rating':5,'comment':'Fresh'},buyer,201)
 assert not call('/products/'+str(pid))['reviews']
 review=admin('/reviews?q=Apples')['items'][-1]
@@ -168,8 +173,11 @@ assert order['paymentStatus']=='paid'
 metrics=admin('/analytics')
 assert metrics['revenue']==47500 and metrics['orders']==1 and metrics['units']==2
 if os.environ.get('SHOP_TEST_CLIENTS') == '1':
+    cart_product = admin('/products', 'POST', dict(name='Cart sync '+tag, categoryId=category['id'],
+                         description='Guest cart', currency='UZS', price=12000, stock=10, unit='kg', published=True), 201)
     fixture = create_stock_fixture(admin, category['id'])
     subprocess.run(['node', 'tests/clients.cjs'], check=True, env=dict(os.environ,
+                   TEST_CART_PRODUCT=str(cart_product['id']),
                    TEST_VARIANT=str(fixture['id']), TEST_PRODUCT=str(pid), TEST_NAME=product['name'], TEST_OWNER=admin_email,
                    TEST_PASSWORD=password, TEST_ORDER=order['reference'],
                    TEST_ORDER_ID=str(order['id']), TEST_BUYER=buyer))

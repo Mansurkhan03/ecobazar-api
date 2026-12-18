@@ -13,6 +13,7 @@ use stdClass;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 use function bin2hex;
 use function hash;
@@ -56,7 +57,7 @@ final readonly class Carts
         return $this->rows->list(CartLine::class, 'owner', $owner);
     }
 
-    public function put(string $owner, int $id, int $quantity, ?int $variantId = null): void
+    public function put(string $owner, int $id, int $quantity, ?int $variantId = null, ?int $expectedQuantity = null): void
     {
         $variant = $this->inventory->resolve($id, $variantId);
         $found = null;
@@ -65,6 +66,10 @@ final readonly class Carts
             if ($line->variantId === $variant->id) {
                 $found = $line;
             }
+        }
+
+        if ($expectedQuantity !== null && ($found?->quantity ?? 0) !== $expectedQuantity) {
+            throw new ConflictHttpException('Cart quantity changed. Refresh the cart before editing this item.');
         }
 
         if ($quantity === 0) {
