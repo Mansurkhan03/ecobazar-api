@@ -79,7 +79,7 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
             $parameters[] = new Parameter('limit', 'query', schema: ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 10]);
         }
 
-        if (in_array($path, ['/orders', '/admin/orders/{id}/refunds', '/admin/variants/{id}/adjust-stock'], true) && $method === 'post') {
+        if (in_array($path, ['/orders', '/orders/{id}/returns', '/admin/orders/{id}/refunds', '/admin/variants/{id}/adjust-stock'], true) && $method === 'post') {
             $parameters[] = new Parameter('Idempotency-Key', 'header', required: true, schema: ['type' => 'string']);
         }
 

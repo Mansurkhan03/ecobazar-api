@@ -28,6 +28,37 @@ async function verifyStockRetry(page) {
   console.log('Verified live Admin retry after a committed response was dropped.')
 }
 
+async function verifyReturnRetry(page, site) {
+  const path = '/orders/' + process.env.TEST_ORDER_ID
+  await page.evaluate(token => sessionStorage.setItem('access', token), process.env.TEST_BUYER)
+  await page.goto(site + path)
+  const keys = []
+  let original
+  await page.route('**/api' + path + '/returns', async route => {
+    keys.push(route.request().headers()['idempotency-key'])
+    if (keys.length > 1) return route.continue()
+    const committed = await route.fetch()
+    expect(committed.status()).toBe(201)
+    original = await committed.json()
+    await route.abort('connectionreset')
+  })
+  await page.getByRole('button', {name:/Return request/}).click()
+  await page.getByRole('checkbox', {name:/Apples/}).check()
+  await page.getByLabel('Reason', {exact:true}).fill('One extra item')
+  await page.getByRole('button', {name:'Submit return'}).click()
+  const response = page.waitForResponse(r => r.url().endsWith(path + '/returns') && r.request().method() === 'POST')
+  await page.getByRole('button', {name:'Retry return'}).click()
+  const replay = await response
+  expect(replay.status()).toBe(200)
+  expect(await replay.json()).toEqual(original)
+  expect(keys[0]).toBeTruthy()
+  expect(keys).toEqual([keys[0], keys[0]])
+  await expect(page.locator('.returns article')).toHaveCount(1)
+  await expect(page.getByText('Return #' + original.id + ' · requested')).toBeVisible()
+  await expect(page.getByRole('button', {name:/Return request/})).toHaveCount(0)
+  console.log('Verified live return replay after dropping the committed response.')
+}
+
 async function run() {
   const servers = []
   let browser
@@ -57,6 +88,7 @@ async function run() {
     await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href',product)
     await expect(page.locator('#product-schema')).toHaveCount(1)
     await expect(page.getByRole('heading', {name: process.env.TEST_NAME})).toBeVisible()
+    await verifyReturnRetry(page, site)
     await page.goto('http://127.0.0.1:18512/')
     await page.getByLabel('Email address').fill(process.env.TEST_OWNER)
     await page.getByLabel('Password').fill(process.env.TEST_PASSWORD)

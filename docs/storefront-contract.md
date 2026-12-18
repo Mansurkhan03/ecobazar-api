@@ -29,6 +29,8 @@ GET /orders?page=1&limit=10 returns the signed-in customer's orders newest first
 
 Pending Payme orders include paymentUrl and paymentTestMode. Order summaries include payment and paymentStatus. Refresh GET /orders/{id} on return.
 
+POST /orders/{id}/returns requires a unique Idempotency-Key per submission. Retry the unchanged request with that key after a lost response. Expect 201 on creation and 200 with the original record on replay. On 409 refresh the order to check open returns and remaining quantities. Submit only positive quantities up to returnableQuantity.
+
 See [tracking](fulfillment.md), [returns and inspection](return_request.md) and [refund records](refund.md) for post-sale rules and payloads.
 
 ## Search and discovery

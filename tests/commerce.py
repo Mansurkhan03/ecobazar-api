@@ -152,7 +152,8 @@ for action in ['pack','ship','deliver']:
         sent=next(m for m in mailbox('messages')['messages'] if m['Subject'].endswith('shipped'))
         body=mailbox('message/'+sent['ID'])['Text']
         assert all(v in body for v in ['Courier','UZ-123',fields['trackingUrl'],detail['orderUrl']])
-        call('/orders/'+str(order['id'])+'/returns','POST',dict(items=[]),buyer,409)
+        call('/orders/'+str(order['id'])+'/returns','POST',dict(items=[]),buyer,409,
+             {'Idempotency-Key':secrets.token_hex(16)})
         order=admin(oid,'POST',dict(version=order['version'],transition='tracking',trackingNumber='UZ-124',trackingUrl='http://carrier.example/UZ-124'))
         assert order['shippedAt']==detail['shippedAt'] and order['trackingNumber']=='UZ-124'
         print('Verified shipment URL validation, email, tracking API and updates.')
@@ -170,7 +171,12 @@ if os.environ.get('SHOP_TEST_CLIENTS') == '1':
     fixture = create_stock_fixture(admin, category['id'])
     subprocess.run(['node', 'tests/clients.cjs'], check=True, env=dict(os.environ,
                    TEST_VARIANT=str(fixture['id']), TEST_PRODUCT=str(pid), TEST_NAME=product['name'], TEST_OWNER=admin_email,
-                   TEST_PASSWORD=password, TEST_ORDER=order['reference']))
+                   TEST_PASSWORD=password, TEST_ORDER=order['reference'],
+                   TEST_ORDER_ID=str(order['id']), TEST_BUYER=buyer))
+    submitted, = call(f"/orders/{order['id']}", token=buyer)['returns']
+    assert submitted['status'] == 'requested'
+    check_notifications(order, ['placed', 'shipped', 'delivered', 'return requested'])
+    admin(f"/returns/{submitted['id']}/transitions", 'POST', dict(transition='reject'))
     assert admin(f"/products/{fixture['productId']}/variants")[0]['stockQuantity'] == 6
     assert admin(f"/inventory/movements?variantId={fixture['id']}&reason=manual_restock")['total'] == 1
 # Two independently valid quotes compete for the final unit.

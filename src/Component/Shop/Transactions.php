@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Component\Shop;
 
+use App\Entity\Purchase;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use RuntimeException;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -54,6 +56,11 @@ final readonly class Transactions
         if ($connection->fetchOne('SELECT id FROM shop_write_lock WHERE id = 1 ' . $mode) === false) {
             throw new RuntimeException('Missing shop coordination row.');
         }
+    }
+
+    public function lockOrder(int $id): ?Purchase
+    {
+        return $this->em->find(Purchase::class, $id, LockMode::PESSIMISTIC_WRITE);
     }
 
     public function lockCustomer(int $id): void
