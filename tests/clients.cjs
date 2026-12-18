@@ -2,6 +2,140 @@ const { chromium, expect } = require(require.resolve('@playwright/test', {paths:
 const { spawn } = require('node:child_process')
 const { setTimeout: delay } = require('node:timers/promises')
 
+async function verifyStockRetry(page) {
+  const id = process.env.TEST_VARIANT
+  const keys = []
+  await page.route('**/admin/variants/'+id+'/adjust-stock', async route => {
+    const request = route.request()
+    keys.push(request.headers()['idempotency-key'])
+    if (keys.length > 1) return route.continue()
+    const committed = await route.fetch()
+    expect(committed.status()).toBe(200)
+    expect(await committed.json()).toMatchObject({stockBefore:2, stockAfter:6, stockQuantity:6})
+    await route.abort('connectionreset')
+  })
+  await page.getByRole('link', {name:/Ombor/}).click()
+  const row = page.getByRole('row').filter({hasText:'Retry '})
+  await row.getByRole('button', {name:'Adjust stock'}).click()
+  const dialog = page.getByRole('dialog', {name:'Adjust stock'})
+  await dialog.getByLabel('Quantity change').fill('4')
+  await dialog.getByLabel('Reason').selectOption('manual_restock')
+  await page.getByRole('button', {name:'Apply change'}).click()
+  await page.getByRole('button', {name:'Retry adjustment'}).click()
+  await expect(page.getByRole('status').filter({hasText:'Current stock: 6'})).toBeVisible()
+  expect(keys[0]).toBeTruthy()
+  expect(keys).toEqual([keys[0], keys[0]])
+  console.log('Verified live Admin retry after a committed response was dropped.')
+}
+
+async function verifyReturnRetry(page, site) {
+  const path = '/orders/' + process.env.TEST_ORDER_ID
+  await page.evaluate(token => sessionStorage.setItem('access', token), process.env.TEST_BUYER)
+  await page.goto(site + path)
+  const keys = []
+  let original
+  await page.route('**/api' + path + '/returns', async route => {
+    keys.push(route.request().headers()['idempotency-key'])
+    if (keys.length > 1) return route.continue()
+    const committed = await route.fetch()
+    expect(committed.status()).toBe(201)
+    original = await committed.json()
+    await route.abort('connectionreset')
+  })
+  await page.getByRole('button', {name:/Return request/}).click()
+  await page.getByRole('checkbox', {name:/Apples/}).check()
+  await page.getByLabel('Reason', {exact:true}).fill('One extra item')
+  await page.getByRole('button', {name:'Submit return'}).click()
+  const response = page.waitForResponse(r => r.url().endsWith(path + '/returns') && r.request().method() === 'POST')
+  await page.getByRole('button', {name:'Retry return'}).click()
+  const replay = await response
+  expect(replay.status()).toBe(200)
+  expect(await replay.json()).toEqual(original)
+  expect(keys[0]).toBeTruthy()
+  expect(keys).toEqual([keys[0], keys[0]])
+  await expect(page.locator('.returns article')).toHaveCount(1)
+  await expect(page.getByText('Return #' + original.id + ' · requested')).toBeVisible()
+  await expect(page.getByRole('button', {name:/Return request/})).toHaveCount(0)
+  console.log('Verified live return replay after dropping the committed response.')
+}
+
+async function verifyRefundRetry(page) {
+  const path = '/admin/orders/' + process.env.TEST_ORDER_ID + '/refunds'
+  const attempts = []
+  let original
+  await page.route('**/api' + path, async route => {
+    const req = route.request()
+    attempts.push({key:req.headers()['idempotency-key'], body:req.postDataJSON()})
+    if (attempts.length > 1) return route.continue()
+    const committed = await route.fetch()
+    expect(committed.status()).toBe(201)
+    original = await committed.json()
+    await route.abort('connectionreset')
+  })
+  await page.getByRole('button', {name:'View', exact:true}).click()
+  await page.getByLabel('Amount (tiyin)').fill('100')
+  await page.getByLabel('Refund reason').fill('Retry check')
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', {name:'Record refund'}).click()
+  const response = page.waitForResponse(r => r.url().endsWith(path) && r.request().method() === 'POST')
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', {name:'Retry refund'}).click()
+  const replay = await response
+  expect(replay.status()).toBe(200)
+  expect(await replay.json()).toEqual(original)
+  expect(attempts[0].key).toBeTruthy()
+  expect(attempts).toEqual([attempts[0], attempts[0]])
+  await expect(page.getByText('Refund #' + original.id + ' · pending')).toHaveCount(1)
+  await expect(page.getByLabel('Amount (tiyin)')).toHaveAttribute('max','47400')
+  console.log('Verified live refund retry after a committed response was dropped.')
+}
+
+async function verifyGuestCart(browser, site) {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const id = process.env.TEST_CART_PRODUCT
+  const api = process.env.SHOP_TEST_URL
+  const seed = await page.request.put(api + '/cart/items/' + id, {data:{quantity:2}})
+  expect(seed.status()).toBe(200)
+  const hold = Promise.withResolvers()
+  await page.route('**/api/cart', async route => {
+    const response = await route.fetch()
+    expect((await response.json()).items[0].quantity).toBe(2)
+    await hold.promise
+    await route.fulfill({response})
+  }, {times:1})
+  await page.goto(site + '/product/' + id)
+  const add = page.getByRole('button', {name:'Add to cart'})
+  await add.click()
+  hold.resolve()
+  await expect(page.getByRole('link', {name:'Cart (3)'})).toBeVisible()
+  await add.click({clickCount:3})
+  const cart = page.getByRole('link', {name:'Cart (6)'})
+  await expect(cart).toBeVisible()
+  await cart.click()
+  await page.reload()
+  await expect(page.getByRole('spinbutton', {name:'Quantity'})).toHaveValue('6')
+  const saved = await page.request.get(api + '/cart')
+  const line = (await saved.json()).items[0]
+  expect(line.quantity).toBe(6)
+  const other = await context.newPage()
+  await other.goto(site + '/cart')
+  const quantity = tab => tab.getByRole('spinbutton', {name:'Quantity'})
+  const increment = tab => tab.getByRole('button', {name:'Increase quantity'}).click()
+  await expect(quantity(other)).toHaveValue('6')
+  await increment(other)
+  await expect(quantity(other)).toHaveValue('7')
+  await increment(page)
+  await expect(quantity(page)).toHaveValue('8')
+  await other.getByRole('button', {name:'Remove'}).click()
+  await expect(other.getByRole('alert')).toContainText('changed elsewhere')
+  await expect(quantity(other)).toHaveValue('8')
+  await other.reload()
+  await expect(quantity(other)).toHaveValue('8')
+  await context.close()
+  console.log('Verified delayed guest cart hydration, three rapid adds, cross-tab increments and stale removal protection.')
+}
+
 async function run() {
   const servers = []
   let browser
@@ -18,6 +152,7 @@ async function run() {
     browser = await chromium.launch({executablePath: process.env.CHROME_BIN})
     const page = await browser.newPage()
     const site='http://127.0.0.1:18511'
+    await verifyGuestCart(browser, site)
     const product=site+'/product/'+process.env.TEST_PRODUCT
     const sitemap=await page.request.get(site+'/sitemap.xml')
     expect(sitemap.status()).toBe(200)
@@ -31,6 +166,7 @@ async function run() {
     await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href',product)
     await expect(page.locator('#product-schema')).toHaveCount(1)
     await expect(page.getByRole('heading', {name: process.env.TEST_NAME})).toBeVisible()
+    await verifyReturnRetry(page, site)
     await page.goto('http://127.0.0.1:18512/')
     await page.getByLabel('Email address').fill(process.env.TEST_OWNER)
     await page.getByLabel('Password').fill(process.env.TEST_PASSWORD)
@@ -38,6 +174,7 @@ async function run() {
     await expect(page.locator('.metrics')).toBeVisible()
     await page.getByRole('link', {name:'Orders', exact:true}).click()
     await expect(page.locator('tbody')).toContainText(process.env.TEST_ORDER)
+    await verifyRefundRetry(page)
     await page.getByRole('link',{name:/Staff/}).click()
     await expect(page.locator('tbody')).toContainText(process.env.TEST_OWNER)
     await expect(page.getByRole('checkbox',{name:'Super-admin'}).first()).toBeDisabled()
@@ -47,6 +184,7 @@ async function run() {
     await expect(page.locator('tbody tr')).toHaveCount(3)
     await page.locator('summary').first().click()
     await expect(page.locator('pre').filter({hasText:'delivered'}).first()).toBeVisible()
+    await verifyStockRetry(page)
     console.log('Verified live admin staff and audit views with the order lifecycle.')
   } finally {
     if (browser) await browser.close()

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller\Shop;
 
 use App\Component\Purchase\OrderHistory;
+use App\Component\Quote\QuoteRevision;
 use App\Component\Refund\Refunds;
 use App\Component\ReturnRequest\Returns;
 use App\Component\Shop\Accounts;
@@ -26,6 +27,8 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
+
+use function property_exists;
 
 final class CustomerController extends AbstractController
 {
@@ -191,8 +194,14 @@ final class CustomerController extends AbstractController
         $owner = $carts->owner($request, $security->getUser());
 
         if ($id !== null) {
-            $data = Input::read($request, 'quantity', 'variantId');
-            $carts->put($owner, $id, Input::number($data->quantity ?? null, 'quantity'), isset($data->variantId) ? Input::number($data->variantId, 'variantId', 1) : null);
+            $data = Input::read($request, 'quantity', 'variantId', 'expectedQuantity');
+            $carts->put(
+                $owner,
+                $id,
+                Input::number($data->quantity ?? null, 'quantity'),
+                isset($data->variantId) ? Input::number($data->variantId, 'variantId', 1) : null,
+                property_exists($data, 'expectedQuantity') ? Input::number($data->expectedQuantity, 'expectedQuantity') : null,
+            );
         }
 
         return $carts->attach($request, new JsonResponse($carts->view($owner, $request)));
@@ -216,10 +225,20 @@ final class CustomerController extends AbstractController
     #[Route('/orders', defaults: ['_shop_row_locks' => true], methods: ['POST'])]
     public function placeOrder(Request $request, Orders $orders): JsonResponse
     {
-        $input = Input::read($request, 'quoteId', 'promoCode');
+        $input = Input::read($request, 'quoteId', 'promoCode', 'expectedTotal');
         $id = Input::number($input->quoteId ?? null, 'quoteId', 1);
         $key = Input::text($request->headers->get('Idempotency-Key'), 'Idempotency-Key', 100);
-        return new JsonResponse($orders->place($this->getUser(), $id, $key, $input->promoCode ?? null));
+        $expected = property_exists($input, 'expectedTotal') ? Input::number($input->expectedTotal, 'expectedTotal', 0, 9007199254740991) : null;
+        $result = $orders->place($this->getUser(), $id, $key, $input->promoCode ?? null, $expected);
+
+        if ($result instanceof QuoteRevision) {
+            $response = new JsonResponse($result, 409);
+            $request->attributes->set('_shop_quote_revision', $response);
+
+            return $response;
+        }
+
+        return new JsonResponse($result);
     }
 
     #[Route('/orders/{id<\d+>}', methods: ['GET'])]

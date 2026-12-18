@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Component\Shop;
 
+use App\Entity\Purchase;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use RuntimeException;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -56,6 +58,11 @@ final readonly class Transactions
         }
     }
 
+    public function lockOrder(int $id): ?Purchase
+    {
+        return $this->em->find(Purchase::class, $id, LockMode::PESSIMISTIC_WRITE);
+    }
+
     public function lockCustomer(int $id): void
     {
         $this->em->getConnection()->fetchOne('SELECT id FROM user WHERE id = ? FOR UPDATE', [$id]);
@@ -100,6 +107,14 @@ final readonly class Transactions
         }
     }
 
+    public function abortWrite(): void
+    {
+        $this->em->getConnection()->rollBack();
+        $attributes = $this->requests->getMainRequest()->attributes;
+        $attributes->remove('_shop_write');
+        $attributes->remove('_shop_events');
+    }
+
     #[AsEventListener(priority: 100)]
     public function finishWrite(ResponseEvent $event): void
     {
@@ -109,8 +124,11 @@ final readonly class Transactions
 
         $connection = $this->em->getConnection();
 
-        if ($event->getResponse()->getStatusCode() >= 400) {
-            $connection->rollBack();
+        $response = $event->getResponse();
+        $revision = $response->getStatusCode() === 409 && $event->getRequest()->attributes->get('_shop_quote_revision') === $response;
+
+        if ($response->getStatusCode() >= 400 && !$revision) {
+            $this->abortWrite();
             return;
         }
 

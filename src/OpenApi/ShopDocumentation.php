@@ -68,6 +68,12 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
             }
         }
 
+        if ($path === '/admin/analytics') {
+            foreach (['from', 'to'] as $key) {
+                $parameters[] = new Parameter($key, 'query', schema: ['type' => 'string', 'format' => 'date']);
+            }
+        }
+
         if ($path === '/admin/inventory/movements') {
             foreach (['productId', 'variantId', 'sku', 'reason', 'from', 'to', 'page', 'limit'] as $key) {
                 $parameters[] = new Parameter($key, 'query');
@@ -79,7 +85,7 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
             $parameters[] = new Parameter('limit', 'query', schema: ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 10]);
         }
 
-        if (($path === '/orders' || $path === '/admin/orders/{id}/refunds') && $method === 'post') {
+        if (in_array($path, ['/orders', '/orders/{id}/returns', '/admin/orders/{id}/refunds', '/admin/variants/{id}/adjust-stock'], true) && $method === 'post') {
             $parameters[] = new Parameter('Idempotency-Key', 'header', required: true, schema: ['type' => 'string']);
         }
 
@@ -104,9 +110,9 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
                 'roles' => ['type' => 'array','items' => ['type' => 'string']],
                 'params' => ['type' => 'object'],
                 'items', 'variants' => ['type' => 'array', 'items' => ['type' => 'object']],
-                'discountValue' => ['type' => 'integer'],
+                'discountValue', 'expectedTotal' => ['type' => 'integer'],
                 'maxDiscountAmount', 'minCartTotal', 'startsAt', 'expiresAt', 'usageLimit', 'perCustomerLimit' => ['type' => 'integer', 'nullable' => true],
-                'variantId', 'stockQuantity', 'sortOrder', 'lowStockThreshold', 'quantityDelta', 'amount', 'returnId', 'rating', 'quantity', 'delivery', 'quoteId', 'version', 'categoryId', 'price', 'stock', 'fee' => ['type' => 'integer'],
+                'variantId', 'stockQuantity', 'sortOrder', 'lowStockThreshold', 'quantityDelta', 'expectedQuantity', 'amount', 'returnId', 'rating', 'quantity', 'delivery', 'quoteId', 'version', 'categoryId', 'price', 'stock', 'fee' => ['type' => 'integer'],
                 'isActive', 'visible', 'published', 'enabled' => ['type' => 'boolean'],
                 'file' => ['type' => 'string', 'format' => 'binary'],
                 'imageIds' => ['type' => 'array', 'items' => ['type' => 'integer']],

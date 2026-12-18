@@ -20,7 +20,10 @@ The Symfony backend serves the following operations. Resource paths below are re
 - Order detail includes reference, customerName, customerEmail, items (id, name, quantity, line amount), currency, total, deliveryMethod, deliveryFee, address, paymentStatus, optional tracking, status, version and allowedTransitions. POST /admin/orders/{id}/transitions accepts transition and version. Return 409 when stale. The server enforces transitions and inventory effects. All monetary and address fields are purchase snapshots.
 - Reviews include productName, author, rating, comment, status, allowedDecisions and canDelete. POST /admin/reviews/{id}/moderation accepts decision. The server updates public review visibility and rating summaries together.
 - Delivery methods define fee, currency, serviceArea and enabled. Confirm area syntax with the store owner. GET /admin/settings returns the editable settings plus availablePaymentMethods (id/name options). PATCH sends enabled IDs and public details only. Content uses slug/title/body/published and feeds GET /content/{slug} for published pages.
-- GET /admin/analytics?from=YYYY-MM-DD&to=YYYY-MM-DD returns currency, timezone, revenue, orders, units, series (date, revenue, orders) and products (id, name, units). Both dates are inclusive in the reported store timezone. UTC reporting definitions: orders count placed orders excluding cancellations, revenue counts COD collected at delivery, popular products rank purchased units net of cancellations and returns. Agree recognition dates for each metric and single-currency reporting with the API owner. Never sum incompatible currencies.
+- GET /admin/analytics?from=YYYY-MM-DD&to=YYYY-MM-DD requires the administration capability (ROLE_ADMIN). The inclusive UTC range defaults to the last 30 days including today. All amounts are integer minor units in the selected store currency (tiyin for UZS).
+  - Both the summary and each daily series entry report grossRevenue, refundedAmount and netRevenue. Gross counts non-cancelled paid orders on collection, using the final discounted total including delivery. Payme reversals cancel the sale and are excluded. Refunds count only completed records on their completion date, including partial refunds of earlier sales.
+  - Net is gross minus completed refunds. It can be negative. A refund-only day appears in the series even without orders. The legacy revenue field aliases netRevenue for older dashboards.
+  - The response includes timezone, currency, orders, units, series (date, orders and amounts) and products (id, name, units). Order and unit counts use non-cancelled placements, and product rankings use original quantities. Returns do not alter those counts.
 - Payment providers, delivery regions, currency, order transitions, refund policy, content publication rules and reporting timezone require backend/business configuration. Keep provider credentials in backend settings.
 
 ## Verification and release
@@ -42,3 +45,11 @@ See [promo codes](promo_code.md) and [checkout discounts](storefront-contract.md
 GET /me returns id, roles and capabilities. ROLE_ADMIN grants every capability. Catalog managers have catalog and promos. Order managers have orders, fulfillment and customers. Finance managers have orders, payments, refunds, promos and audit. Roles combine. Only administrators have staff and administration (settings, overview, delivery, reviews and pages).
 GET /admin/staff lists active staff accounts. Supply email for an exact account lookup to grant a first role. PATCH /admin/staff/{id}/roles replaces managed roles using a roles array, including [] to revoke access. Changes revoke existing tokens. Self-demotion is forbidden. GET /admin/customers lists customer contacts. Lists accept page and limit (1–100).
 See [audit history](audit_log.md).
+
+## Manual inventory adjustments
+
+POST /api/admin/variants/{id}/adjust-stock requires an Idempotency-Key header and the [stock adjustment fields](inventory_movement.md). Generate one UUID per intent and reuse it on retry. Missing, blank or oversized keys return 422. A conflicting reuse returns 409. HTTP 200 retains the variant fields including current stockQuantity and adds movement, stockBefore and stockAfter. The balances refer to the original adjustment even after intervening sales.
+
+## Refund retries
+
+Use one UUID per refund. Send it in Idempotency-Key with POST /admin/orders/{id}/refunds. A 201 creates the record and 200 replays it. On 409 check the order ledger and linked return before recording another refund. See [refund records](refund.md) for balance and duplicate rules.

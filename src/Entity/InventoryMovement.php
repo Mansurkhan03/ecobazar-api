@@ -15,6 +15,9 @@ class InventoryMovement
     #[ORM\Column]
     public ?int $id = null;
 
+    #[ORM\Column(length: 128, unique: true, nullable: true, options: ['collation' => 'utf8mb4_bin'])]
+    public ?string $idempotencyKey = null;
+
     #[ORM\Column()]
     public int $productId;
 

@@ -30,48 +30,93 @@ final readonly class Analytics
             Input::reject('through');
         }
 
-        $view = new stdClass();
+        $view = $this->createTotals();
         $view->currency = $this->catalog->currency();
         $view->timezone = 'UTC';
-        $view->orders = 0;
         $view->units = 0;
-        $view->revenue = 0;
         $days = new stdClass();
-        $products = new stdClass();
-        $sql = "SELECT placed, collected, total, items_json, status FROM shop_purchase WHERE currency = ? AND status <> 'cancelled' AND ((placed >= ? AND placed < ?) OR (collected >= ? AND collected < ?))";
         $low = $start->getTimestamp();
         $high = $end->getTimestamp();
+        $view->products = $this->rankProducts($view, $days, $low, $high);
+        $this->collectRevenue($days, $view->currency, $low, $high);
+        $view->series = array_values((array) $days);
+        usort($view->series, fn ($a, $b) => $a->date <=> $b->date);
 
-        foreach ($this->db->executeQuery($sql, [$view->currency, $low, $high, $low, $high])->iterateAssociative() as $raw) {
-            $order = (object) $raw;
+        foreach ($view->series as $day) {
+            $this->calculateNet($day);
+            $view->orders += $day->orders;
+            $view->grossRevenue += $day->grossRevenue;
+            $view->refundedAmount += $day->refundedAmount;
+        }
 
-            if ($order->placed >= $low && $order->placed < $high) {
-                $this->bucket($days, (int) $order->placed)->orders++;
-                $view->orders++;
+        $this->calculateNet($view);
 
-                foreach (json_decode($order->items_json) as $item) {
-                    $id = (string) $item->id;
-                    $aggregate = $products->$id ?? new stdClass();
-                    $aggregate->id = $item->id;
-                    $aggregate->name = $item->name;
-                    $aggregate->units = ($aggregate->units ?? 0) + $item->quantity;
-                    $products->$id = $aggregate;
-                    $view->units += $item->quantity;
-                }
-            }
+        return $view;
+    }
 
-            if ($order->collected > 0 && $order->collected >= $low && $order->collected < $high) {
-                $this->bucket($days, (int) $order->collected)->revenue += $order->total;
-                $view->revenue += $order->total;
+    private function createTotals(): stdClass
+    {
+        $totals = new stdClass();
+        $totals->orders = 0;
+        $totals->grossRevenue = 0;
+        $totals->refundedAmount = 0;
+
+        return $totals;
+    }
+
+    private function calculateNet(stdClass $totals): void
+    {
+        $totals->netRevenue = $totals->grossRevenue - $totals->refundedAmount;
+        $totals->revenue = $totals->netRevenue;
+    }
+
+    private function collectRevenue(stdClass $days, string $currency, int $low, int $high): void
+    {
+        $sql = <<<'SQL'
+            SELECT MIN(collected) AS event_time, SUM(total) AS gross, 0 AS refunded
+            FROM shop_purchase
+            WHERE currency = ? AND collected >= ? AND collected < ?
+              AND collected > 0 AND payment_status = 'paid' AND status <> 'cancelled'
+            GROUP BY collected DIV 86400
+            UNION ALL
+            SELECT MIN(completed_at), 0, SUM(amount)
+            FROM shop_refund
+            WHERE currency = ? AND completed_at >= ? AND completed_at < ? AND status = 'completed'
+            GROUP BY completed_at DIV 86400
+            SQL;
+        $rows = $this->db->executeQuery($sql, [$currency, $low, $high, $currency, $low, $high]);
+
+        foreach ($rows->iterateNumeric() as [$timestamp, $gross, $refunded]) {
+            $day = $this->bucket($days, (int) $timestamp);
+            $day->grossRevenue += (int) $gross;
+            $day->refundedAmount += (int) $refunded;
+        }
+    }
+
+    private function rankProducts(stdClass $view, stdClass $days, int $low, int $high): array
+    {
+        $products = new stdClass();
+        $sql = "SELECT placed, items_json FROM shop_purchase WHERE currency = ? AND status <> 'cancelled' AND placed >= ? AND placed < ?";
+        $rows = $this->db->executeQuery($sql, [$view->currency, $low, $high]);
+
+        foreach ($rows->iterateNumeric() as [$placed, $items]) {
+            $this->bucket($days, (int) $placed)->orders++;
+
+            foreach (json_decode($items) as $item) {
+                $id = (string) $item->id;
+                $aggregate = $products->$id ?? new stdClass();
+                $aggregate->id = $item->id;
+                $aggregate->name = $item->name;
+                $aggregate->units = ($aggregate->units ?? 0) + $item->quantity;
+                $products->$id = $aggregate;
+                $view->units += $item->quantity;
             }
         }
 
-        $view->series = array_values((array) $days);
-        usort($view->series, fn ($a, $b) => $a->date <=> $b->date);
         $ranking = array_values((array) $products);
         usort($ranking, fn ($a, $b) => $b->units <=> $a->units);
-        $view->products = array_slice($ranking, 0, 10);
-        return $view;
+
+        return array_slice($ranking, 0, 10);
     }
 
     private function date(string $date): DateTimeImmutable
@@ -90,10 +135,8 @@ final readonly class Analytics
         $date = gmdate('Y-m-d', $timestamp);
 
         if (!isset($days->$date)) {
-            $bucket = new stdClass();
+            $bucket = $this->createTotals();
             $bucket->date = $date;
-            $bucket->orders = 0;
-            $bucket->revenue = 0;
             $days->$date = $bucket;
         }
 

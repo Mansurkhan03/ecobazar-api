@@ -24,6 +24,7 @@ def verify_staff(call, admin, owner, customer, login, tag, pid, oid, password, c
     order = f'/admin/orders/{oid}'
     call(order+'/refunds', 'POST', {}, cat, 403)
     call('/admin/settings', 'PATCH', {}, cat, 403)
+    call('/admin/analytics', token=cat, expected=403)
     call('/admin/audit-logs', token=cat, expected=403)
     call('/admin/staff', token=cat, expected=403)
     call('/admin'+path, 'PATCH', dict(roles=['ROLE_ADMIN']), cat, 403)
@@ -31,7 +32,10 @@ def verify_staff(call, admin, owner, customer, login, tag, pid, oid, password, c
     call(product, 'PATCH', dict(price=price+1, description=password), cat)
     variant = call(product+'/variants', token=cat)[0]
     stock = f"/admin/variants/{variant['id']}/adjust-stock"
-    call(stock, 'POST', dict(quantityDelta=1,reason='manual_restock',note=password), cat)
+    key = {'Idempotency-Key': 'catalog-'+tag}
+    adjustment = dict(quantityDelta=1,reason='manual_restock',note=password)
+    call(stock, 'POST', adjustment, cat, extra=key)
+    call(stock, 'POST', adjustment, owner, 409, key)
     ops = assign('ORDER')
     call(product, 'PATCH', dict(price=1), ops, 403)
     assert 'transactions' not in call(order, token=ops)
@@ -39,9 +43,13 @@ def verify_staff(call, admin, owner, customer, login, tag, pid, oid, password, c
     call('/admin/returns', token=ops)
     call(order+'/refunds', 'POST', {}, ops, 403)
     finance = assign('FINANCE')
+    call('/admin/analytics', token=finance, expected=403)
     call(stock, 'POST', {}, finance, 403)
     call(order+'/transitions', 'POST', {}, finance, 403)
     assert 'transactions' in call(order, token=finance)
+    replay = call(order+'/refunds', 'POST', dict(reason='Returned', amount=5000, provider='manual', status='pending'),
+                  finance, 200, {'Idempotency-Key':'manual-refund'})
+    assert replay['createdBy'] == me['id'] and replay['status'] == 'pending'
     call('/admin/promo-codes', token=finance)
     call('/admin/returns', token=finance, expected=403)
 

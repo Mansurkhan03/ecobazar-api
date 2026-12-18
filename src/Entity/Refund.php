@@ -56,8 +56,11 @@ class Refund
     #[ORM\Column(type: 'integer', nullable: true)]
     public ?int $completedAt = null;
 
-    #[ORM\Column(type: 'string')]
+    #[ORM\Column(type: 'string', options: ['collation' => 'utf8mb4_bin'])]
     public string $requestKey;
+
+    #[ORM\Column(length: 128, unique: true, nullable: true, options: ['collation' => 'utf8mb4_bin'])]
+    public ?string $idempotencyKey = null;
 
     #[ORM\Column(type: 'string')]
     public string $fingerprint;

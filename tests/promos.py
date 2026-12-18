@@ -61,7 +61,10 @@ def verify_promos(call, admin, owner, buyer, other, pid, delivery):
         info=admin(detail+'/transitions','POST',dict(version=info['version'],transition=step))
     assert admin(detail)['remainingRefundable']==23850
     call('/admin'+detail+'/refunds','POST',dict(amount=23851,provider='cod',status='pending',reason='Too much'),
-         owner,422,{'Idempotency-Key':token_hex(12)})
+         owner,409,{'Idempotency-Key':token_hex(12)})
+    call('/admin'+detail+'/refunds','POST',dict(amount=5000,provider='manual',status='pending',reason='Returned'),
+         owner,409,{'Idempotency-Key':'manual-refund'})
+    assert admin(detail)['remainingRefundable']==23850
     race=admin(path,'POST',dict(fields,code='last',usageLimit=1),201)
     quotes=[(token,preview('last',token)) for token in [buyer,other]]
 

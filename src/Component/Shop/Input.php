@@ -45,9 +45,9 @@ final class Input
         return trim($value);
     }
 
-    public static function number(mixed $value, string $field, int $minimum = 0): int
+    public static function number(mixed $value, string $field, int $minimum = 0, int $maximum = 1000000000): int
     {
-        if (!is_int($value) || $value < $minimum || $value > 1000000000) {
+        if (!is_int($value) || $value < $minimum || $value > $maximum) {
             self::reject($field);
         }
 

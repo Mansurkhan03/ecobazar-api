@@ -1,5 +1,6 @@
 """Run against an isolated local test stack. Creates unique fixtures."""
 from sitemap import verify_sitemap
+from stock_retry import create_stock_fixture, verify_stock_retry
 from payme import verify_payme
 from returns import verify_returns
 import base64
@@ -35,7 +36,8 @@ def call(path, method='GET', data=None, token=None, expected=200, extra=None, cl
     except urllib.error.HTTPError as exc:
         result = exc
     raw = result.read()
-    assert result.status == expected, (method, path, result.status, raw[:240])
+    statuses = expected if isinstance(expected, tuple) else (expected,)
+    assert result.status in statuses, (method, path, result.status, raw[:240])
     return json.loads(raw) if raw and raw != b'null' else None
 def login(email, client=None):
     return call('/auth/login', 'POST', {'email':email,'password':password},client=client)['token']
@@ -77,8 +79,8 @@ assert counters["failures"] == baseline["checkout"]["failures"] + 1
 assert counters["rate"] == counters["failures"] / counters["attempts"]
 owner=login(admin_email)
 assert 'ROLE_ADMIN' in call('/me',token=owner)['roles']
-def admin(path,method='GET',data=None,expected=200):
-    return call('/admin'+path,method,data,owner,expected)
+def admin(path,method='GET',data=None,expected=200,extra=None):
+    return call('/admin'+path,method,data,owner,expected,extra)
 call('/admin/settings',expected=401)
 settings=admin('/settings')
 assert settings['currency']=='UZS' and settings['paymentMethods']==['cash']
@@ -101,11 +103,16 @@ url=call('/products/'+str(pid))['images'][0]
 assert urllib.request.urlopen(url).read()[8:12]==b'WEBP'
 delivery=admin('/delivery','POST',{'name':'Courier '+tag,'fee':3500,'currency':'UZS','serviceArea':'*','enabled':True},201)
 guest=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-call('/cart/items/'+str(pid),'PUT',{'quantity':2},client=guest)
+cart_path = '/cart/items/'+str(pid)
+call(cart_path, 'PUT', dict(quantity=2, expectedQuantity=0), client=guest)
+call(cart_path, 'PUT', dict(quantity=1, expectedQuantity=0), expected=409, client=guest)
+assert call('/cart', client=guest)['items'][0]['quantity'] == 2
 buyer=customer(tag,guest)
 other=customer(tag+'b')
 call('/admin/settings',token=buyer,expected=403)
 assert call('/cart',token=buyer)['items'][0]['quantity']==2
+from cart_sync import verify_cart_sync
+verify_cart_sync(call, other, pid)
 call('/products/'+str(pid)+'/reviews','POST',{'rating':5,'comment':'Fresh'},buyer,201)
 assert not call('/products/'+str(pid))['reviews']
 review=admin('/reviews?q=Apples')['items'][-1]
@@ -150,7 +157,8 @@ for action in ['pack','ship','deliver']:
         sent=next(m for m in mailbox('messages')['messages'] if m['Subject'].endswith('shipped'))
         body=mailbox('message/'+sent['ID'])['Text']
         assert all(v in body for v in ['Courier','UZ-123',fields['trackingUrl'],detail['orderUrl']])
-        call('/orders/'+str(order['id'])+'/returns','POST',dict(items=[]),buyer,409)
+        call('/orders/'+str(order['id'])+'/returns','POST',dict(items=[]),buyer,409,
+             {'Idempotency-Key':secrets.token_hex(16)})
         order=admin(oid,'POST',dict(version=order['version'],transition='tracking',trackingNumber='UZ-124',trackingUrl='http://carrier.example/UZ-124'))
         assert order['shippedAt']==detail['shippedAt'] and order['trackingNumber']=='UZ-124'
         print('Verified shipment URL validation, email, tracking API and updates.')
@@ -165,9 +173,25 @@ assert order['paymentStatus']=='paid'
 metrics=admin('/analytics')
 assert metrics['revenue']==47500 and metrics['orders']==1 and metrics['units']==2
 if os.environ.get('SHOP_TEST_CLIENTS') == '1':
+    cart_product = admin('/products', 'POST', dict(name='Cart sync '+tag, categoryId=category['id'],
+                         description='Guest cart', currency='UZS', price=12000, stock=10, unit='kg', published=True), 201)
+    fixture = create_stock_fixture(admin, category['id'])
     subprocess.run(['node', 'tests/clients.cjs'], check=True, env=dict(os.environ,
-                   TEST_PRODUCT=str(pid), TEST_NAME=product['name'], TEST_OWNER=admin_email,
-                   TEST_PASSWORD=password, TEST_ORDER=order['reference']))
+                   TEST_CART_PRODUCT=str(cart_product['id']),
+                   TEST_VARIANT=str(fixture['id']), TEST_PRODUCT=str(pid), TEST_NAME=product['name'], TEST_OWNER=admin_email,
+                   TEST_PASSWORD=password, TEST_ORDER=order['reference'],
+                   TEST_ORDER_ID=str(order['id']), TEST_BUYER=buyer))
+    submitted, = call(f"/orders/{order['id']}", token=buyer)['returns']
+    assert submitted['status'] == 'requested'
+    check_notifications(order, ['placed', 'shipped', 'delivered', 'return requested',
+                                'refund recorded (pending, 100 UZS minor units)'])
+    recorded, = admin(f"/orders/{order['id']}")['refunds']
+    assert recorded['amount'] == 100 and recorded['status'] == 'pending'
+    assert admin(f"/audit-logs?action=refund.created&entityType=refund&entityId={recorded['id']}")['total'] == 1
+    admin(f"/refunds/{recorded['id']}", 'PATCH', dict(status='failed'))
+    admin(f"/returns/{submitted['id']}/transitions", 'POST', dict(transition='reject'))
+    assert admin(f"/products/{fixture['productId']}/variants")[0]['stockQuantity'] == 6
+    assert admin(f"/inventory/movements?variantId={fixture['id']}&reason=manual_restock")['total'] == 1
 # Two independently valid quotes compete for the final unit.
 for session in (buyer, other):
     call('/cart/items/'+str(pid), 'PUT', {'quantity':1}, session)
@@ -209,6 +233,9 @@ from promos import verify_promos
 verify_promos(call, admin, owner, buyer, other, pid, delivery)
 from staff import verify_staff
 verify_staff(call,admin,owner,customer,login,tag,pid,order['id'],password,compose)
+from checkout_pricing import verify_checkout_pricing
+verify_checkout_pricing(call, admin, buyer, pid, delivery['id'])
+verify_stock_retry(admin, category['id'])
 admin('/products/'+str(pid),'PATCH',{'published':False})
 call('/products/'+str(pid),expected=404)
 assert call('/orders/'+str(order['id']),token=buyer)['items'][0]['price']==21500
@@ -226,11 +253,18 @@ call('/auth/reset','POST',reset,expected=204)
 call('/auth/reset','POST',reset,expected=422)
 call('/me',token=other,expected=401)
 assert call('/auth/login','POST',{'email':email,'password':reset['password']})['token']
+report = admin('/analytics')
+assert report['grossRevenue'] == 97350 and report['refundedAmount'] == 73500
+assert report['netRevenue'] == 23850  # Discounted COD sale after the other orders were refunded.
 admin('/settings','PATCH',{'currency':'EUR'})
 assert call('/settings')['currency']=='EUR'
+assert admin('/analytics')['series'] == []
 assert [m['id'] for m in admin('/settings')['availablePaymentMethods']] == ['cash']
 admin('/settings','PATCH',{'paymentMethods':['cash','payme']},422)
 assert call('/products')['items']==[]
 assert admin('/orders/'+str(order['id']))['currency']=='UZS'
 admin('/settings','PATCH',{'currency':'UZS'})
 print('Verified competing checkouts, cancellation, SMTP recovery and single-use reset.')
+
+from analytics import verify_analytics
+verify_analytics(call, admin, customer('report'+tag), category['id'], delivery['id'], compose)

@@ -25,7 +25,8 @@ def verify_inventory(call, admin, buyer, pid, quote, place):
     q = quote(buyer)
     assert sorted(i['price'] for i in q['items']) == [13500,21500]
     order = place(buyer,q,token_hex(12))
-    assert q['items']==order['items']
+    assert all(item.get('imageUrl') for item in q['items'])
+    assert [{k: v for k, v in item.items() if k != 'imageUrl'} for item in q['items']] == order['items']
     assert [v['stockQuantity'] for v in admin(variants)] == [0,1]
     admin(path,'PATCH',dict(sku='UPDATED',label='New',isActive=False))
     summary = next(o for o in call('/orders', token=buyer)['items'] if o['id'] == order['id'])
@@ -36,8 +37,8 @@ def verify_inventory(call, admin, buyer, pid, quote, place):
     assert [r['id'] for r in admin(low)['items']] == [primary['id']]
     admin('/orders/'+str(order['id'])+'/transitions','POST',dict(transition='cancel',version=order['version']))
     change = path+'/adjust-stock'
-    admin(change,'POST',dict(quantityDelta=-3,reason='manual_adjustment'),422)
-    admin(change,'POST',dict(quantityDelta=3,reason='manual_adjustment',note='stocktake'))
+    admin(change,'POST',dict(quantityDelta=-3,reason='manual_adjustment'),422,{'Idempotency-Key':token_hex(16)})
+    admin(change,'POST',dict(quantityDelta=3,reason='manual_adjustment',note='stocktake'),extra={'Idempotency-Key':token_hex(16)})
     assert [v['stockQuantity'] for v in admin(variants)] == [1,5]
     today = datetime.now(timezone.utc).date()
     history = admin(ledger+f'?variantId={vid}&from={today}&to={today}')['items']

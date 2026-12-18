@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Controller\Shop;
 
 use App\Component\ProductVariant\Inventory;
+use App\Component\ProductVariant\StockAdjustment;
 use App\Component\Shop\Input;
 use App\Component\Shop\Records;
-use App\Component\Shop\Transactions;
 use App\Controller\Base\AbstractController;
 use App\Entity\InventoryMovement;
 use App\Entity\Product;
@@ -24,6 +24,7 @@ use function gmdate;
 use function max;
 use function min;
 use function strtotime;
+use function trim;
 
 #[IsGranted('shop.catalog')]
 #[Route('/admin')]
@@ -51,20 +52,19 @@ final class InventoryController extends AbstractController
         return new JsonResponse($inventory->write($rows->get(Product::class, $v->productId), Input::read($request, ...self::FIELDS), $v));
     }
 
-    #[Route('/variants/{id<\d+>}/adjust-stock', defaults: ['_shop_row_locks' => true], methods: ['POST'])]
-    public function adjust(int $id, Request $request, Inventory $inventory, Records $rows, Transactions $transactions): JsonResponse
+    #[Route('/variants/{id<\d+>}/adjust-stock', defaults: ['_shop_row_locks' => true, '_shop_stock_adjustment' => true], methods: ['POST'])]
+    public function adjust(int $id, Request $request, StockAdjustment $adjustment): JsonResponse
     {
-        $transactions->lockInventory([$id]);
-        $v = $rows->get(ProductVariant::class, $id);
+        $key = Input::text(trim($request->headers->get('Idempotency-Key', '')), 'Idempotency-Key', 128);
         $data = Input::read($request, 'quantityDelta', 'reason', 'note');
-        $inventory->adjust(
-            $v,
+
+        return new JsonResponse($adjustment->apply(
+            $id,
+            $key,
             Input::number($data->quantityDelta ?? null, 'quantityDelta', -1000000000),
             Input::text($data->reason ?? null, 'reason'),
             isset($data->note) ? Input::text($data->note, 'note', 2000) : null
-        );
-
-        return new JsonResponse($v);
+        ));
     }
 
     #[Route('/inventory/low-stock', methods: ['GET'])]
