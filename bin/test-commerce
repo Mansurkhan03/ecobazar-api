@@ -26,7 +26,7 @@ export DOCKER_NGINX_PORT=18508
 bin/compose up -d db php
 bin/compose exec -T php chown www-data:www-data public/uploads
 bin/restore "$archive/store"
-bin/compose exec -T db sh -ec 'test "$(MYSQL_PWD="$MARIADB_PASSWORD" mariadb -u "$MARIADB_USER" -N "$MARIADB_DATABASE" -e "SELECT SUM(total) FROM shop_purchase WHERE collected > 0")" = 97350'
+bin/compose exec -T db sh -ec 'test "$(MYSQL_PWD="$MARIADB_PASSWORD" mariadb -u "$MARIADB_USER" -N "$MARIADB_DATABASE" -e "SELECT SUM(total) FROM shop_purchase WHERE collected > 0")" = 20097350'
 bin/compose exec -T db sh -ec 'test "$(MYSQL_PWD="$MARIADB_PASSWORD" mariadb -u "$MARIADB_USER" -N "$MARIADB_DATABASE" -e "SELECT COUNT(*) FROM shop_payment_transaction WHERE state IN (-1,-2,2)")" = 3'
 test "$(bin/compose exec -T php sh -ec 'sha256sum public/uploads/*.webp')" = "$image_hash"
 export COMPOSE_PROJECT_NAME="$SHOP_TEST_PROJECT"

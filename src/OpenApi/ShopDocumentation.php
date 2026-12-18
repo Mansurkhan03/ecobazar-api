@@ -68,6 +68,12 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
             }
         }
 
+        if ($path === '/admin/analytics') {
+            foreach (['from', 'to'] as $key) {
+                $parameters[] = new Parameter($key, 'query', schema: ['type' => 'string', 'format' => 'date']);
+            }
+        }
+
         if ($path === '/admin/inventory/movements') {
             foreach (['productId', 'variantId', 'sku', 'reason', 'from', 'to', 'page', 'limit'] as $key) {
                 $parameters[] = new Parameter($key, 'query');

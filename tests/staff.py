@@ -24,6 +24,7 @@ def verify_staff(call, admin, owner, customer, login, tag, pid, oid, password, c
     order = f'/admin/orders/{oid}'
     call(order+'/refunds', 'POST', {}, cat, 403)
     call('/admin/settings', 'PATCH', {}, cat, 403)
+    call('/admin/analytics', token=cat, expected=403)
     call('/admin/audit-logs', token=cat, expected=403)
     call('/admin/staff', token=cat, expected=403)
     call('/admin'+path, 'PATCH', dict(roles=['ROLE_ADMIN']), cat, 403)
@@ -42,6 +43,7 @@ def verify_staff(call, admin, owner, customer, login, tag, pid, oid, password, c
     call('/admin/returns', token=ops)
     call(order+'/refunds', 'POST', {}, ops, 403)
     finance = assign('FINANCE')
+    call('/admin/analytics', token=finance, expected=403)
     call(stock, 'POST', {}, finance, 403)
     call(order+'/transitions', 'POST', {}, finance, 403)
     assert 'transactions' in call(order, token=finance)

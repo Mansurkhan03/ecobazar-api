@@ -253,11 +253,18 @@ call('/auth/reset','POST',reset,expected=204)
 call('/auth/reset','POST',reset,expected=422)
 call('/me',token=other,expected=401)
 assert call('/auth/login','POST',{'email':email,'password':reset['password']})['token']
+report = admin('/analytics')
+assert report['grossRevenue'] == 97350 and report['refundedAmount'] == 73500
+assert report['netRevenue'] == 23850  # Discounted COD sale after the other orders were refunded.
 admin('/settings','PATCH',{'currency':'EUR'})
 assert call('/settings')['currency']=='EUR'
+assert admin('/analytics')['series'] == []
 assert [m['id'] for m in admin('/settings')['availablePaymentMethods']] == ['cash']
 admin('/settings','PATCH',{'paymentMethods':['cash','payme']},422)
 assert call('/products')['items']==[]
 assert admin('/orders/'+str(order['id']))['currency']=='UZS'
 admin('/settings','PATCH',{'currency':'UZS'})
 print('Verified competing checkouts, cancellation, SMTP recovery and single-use reset.')
+
+from analytics import verify_analytics
+verify_analytics(call, admin, customer('report'+tag), category['id'], delivery['id'], compose)
