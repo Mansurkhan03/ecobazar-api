@@ -59,6 +59,37 @@ async function verifyReturnRetry(page, site) {
   console.log('Verified live return replay after dropping the committed response.')
 }
 
+async function verifyRefundRetry(page) {
+  const path = '/admin/orders/' + process.env.TEST_ORDER_ID + '/refunds'
+  const attempts = []
+  let original
+  await page.route('**/api' + path, async route => {
+    const req = route.request()
+    attempts.push({key:req.headers()['idempotency-key'], body:req.postDataJSON()})
+    if (attempts.length > 1) return route.continue()
+    const committed = await route.fetch()
+    expect(committed.status()).toBe(201)
+    original = await committed.json()
+    await route.abort('connectionreset')
+  })
+  await page.getByRole('button', {name:'View', exact:true}).click()
+  await page.getByLabel('Amount (tiyin)').fill('100')
+  await page.getByLabel('Refund reason').fill('Retry check')
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', {name:'Record refund'}).click()
+  const response = page.waitForResponse(r => r.url().endsWith(path) && r.request().method() === 'POST')
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', {name:'Retry refund'}).click()
+  const replay = await response
+  expect(replay.status()).toBe(200)
+  expect(await replay.json()).toEqual(original)
+  expect(attempts[0].key).toBeTruthy()
+  expect(attempts).toEqual([attempts[0], attempts[0]])
+  await expect(page.getByText('Refund #' + original.id + ' · pending')).toHaveCount(1)
+  await expect(page.getByLabel('Amount (tiyin)')).toHaveAttribute('max','47400')
+  console.log('Verified live refund retry after a committed response was dropped.')
+}
+
 async function run() {
   const servers = []
   let browser
@@ -96,6 +127,7 @@ async function run() {
     await expect(page.locator('.metrics')).toBeVisible()
     await page.getByRole('link', {name:'Orders', exact:true}).click()
     await expect(page.locator('tbody')).toContainText(process.env.TEST_ORDER)
+    await verifyRefundRetry(page)
     await page.getByRole('link',{name:/Staff/}).click()
     await expect(page.locator('tbody')).toContainText(process.env.TEST_OWNER)
     await expect(page.getByRole('checkbox',{name:'Super-admin'}).first()).toBeDisabled()

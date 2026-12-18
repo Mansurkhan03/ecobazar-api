@@ -10,7 +10,6 @@ use App\Component\Shop\Input;
 use App\Component\Shop\Records;
 use App\Component\Shop\Transactions;
 use App\Controller\Base\AbstractController;
-use App\Entity\Purchase;
 use App\Entity\Refund;
 use App\Entity\ReturnRequest;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -57,14 +56,16 @@ final class AfterSaleController extends AbstractController
         return new JsonResponse($returns->transition($rows->get(ReturnRequest::class, $id), $input));
     }
 
-    #[Route('/admin/orders/{id<\d+>}/refunds', methods: ['POST'])]
+    #[Route('/admin/orders/{id<\d+>}/refunds', defaults: ['_shop_row_locks' => true], methods: ['POST'])]
     #[IsGranted('shop.refunds')]
-    public function record(int $id, Request $request, Records $rows, Refunds $refunds): JsonResponse
+    public function record(int $id, Request $request, Transactions $transactions, Refunds $refunds): JsonResponse
     {
         $input = Input::read($request, 'amount', 'currency', 'provider', 'reason', 'status', 'providerRefundId', 'returnId');
-        $key = Input::text($request->headers->get('Idempotency-Key'), 'Idempotency-Key', 100);
+        $key = Input::text(trim($request->headers->get('Idempotency-Key', '')), 'Idempotency-Key', 128);
+        $order = $transactions->lockOrder($id) ?? throw new NotFoundHttpException();
+        $result = $refunds->record($order, $input, $key, $this->getUser()->getId());
 
-        return new JsonResponse($refunds->record($rows->get(Purchase::class, $id), $input, $key, $this->getUser()->getId()), 201);
+        return new JsonResponse($result->refund, $result->created ? 201 : 200);
     }
 
     #[Route('/admin/refunds/{id<\d+>}', methods: ['PATCH'])]

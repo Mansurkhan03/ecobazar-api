@@ -104,6 +104,7 @@ def verify_payme(call, admin, buyer, pid, delivery, place, check_notifications, 
     call('/admin'+shipment+'/refunds','POST',refund,owner,422,{'Idempotency-Key':'missing-ref'})
     refund['providerRefundId']='external-'+tx['id']
     record=call('/admin'+shipment+'/refunds','POST',refund,owner,201,{'Idempotency-Key':'payme-ref'})
+    assert record == call('/admin'+shipment+'/refunds','POST',refund,owner,200,{'Idempotency-Key':'payme-ref'})
     assert record['paymentTransactionId']==int(completed['transaction'])
     assert rpc('CheckTransaction',tx)['state']==2 and admin(shipment)['remainingRefundable']==0
     admin('/settings','PATCH',{'paymentMethods':['cash']})

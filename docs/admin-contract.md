@@ -46,3 +46,7 @@ See [audit history](audit_log.md).
 ## Manual inventory adjustments
 
 POST /api/admin/variants/{id}/adjust-stock requires an Idempotency-Key header and the [stock adjustment fields](inventory_movement.md). Generate one UUID per intent and reuse it on retry. Missing, blank or oversized keys return 422. A conflicting reuse returns 409. HTTP 200 retains the variant fields including current stockQuantity and adds movement, stockBefore and stockAfter. The balances refer to the original adjustment even after intervening sales.
+
+## Refund retries
+
+Use one UUID per refund. Send it in Idempotency-Key with POST /admin/orders/{id}/refunds. A 201 creates the record and 200 replays it. On 409 check the order ledger and linked return before recording another refund. See [refund records](refund.md) for balance and duplicate rules.

@@ -89,30 +89,66 @@ def verify_returns(call, admin, owner, buyer, other, order, pid, mailbox):
     print('Verified same-key return replay, concurrent duplicate rejection, remaining quantities and single emails.')
 
     def refund(amount, expected=201, key=None, **values):
-        body=dict(amount=amount,provider='cod',status='pending',reason='Returned')
-        return call('/admin'+path+'/refunds','POST',{**body,**values},owner,expected,{'Idempotency-Key':key or token_hex(16)})
+        body = dict(amount=amount, provider='cod', status='pending', reason='Returned')
+        headers = {'Idempotency-Key': key if key is not None else token_hex(16)}
+        return call('/admin'+path+'/refunds', 'POST', {**body, **values}, owner, expected, headers)
 
-    refund(0,422)
-    refund(47501,422)
-    refund(1,422,currency='USD')
-    refund(1,422,provider='payme')
-    refund(1,422,returnId=rejected['id'])
-    key = token_hex(16)
-    pending=refund(25000,key=key,returnId=good['id'])
-    assert pending==refund(25000,key=key,returnId=good['id'])
-    refund(25001,409,key=key)
-    refund(22501,422)
-    endpoint='/refunds/'+str(pending['id'])
-    assert admin(endpoint,'PATCH',dict(status='completed'))['completedAt']
-    admin(endpoint,'PATCH',dict(status='failed'),409)
-    failed=refund(22500)
-    admin('/refunds/'+str(failed['id']),'PATCH',dict(status='failed'))
-    refund(22500,provider='manual',status='completed')
-    refund(1,422)
-    detail=admin(path)
-    assert detail['paid']==detail['refunded']==47500 and detail['remainingRefundable']==0
-    assert len(detail['refunds'])==3 and detail['refunds'][0]['createdBy']
-    assert all('createdBy' not in r for r in call(path,token=buyer)['refunds'])
+    def refund_emails():
+        return sum(order['number'] in m['Subject'] and 'refund recorded' in m['Subject']
+                   for m in mailbox('messages?limit=100')['messages'])
+
+    refund(0, 422)
+    refund(47501, 409)
+    refund(1, 422, key='   ')
+    refund(1, 422, key='x'*129)
+    refund(1, 422, currency='USD')
+    refund(1, 422, provider='payme')
+    refund(1, 422, returnId=rejected['id'])
+    start = len(admin(path)['refunds'])
+    logs = admin('/audit-logs?limit=1')['total']
+    emails = refund_emails()
+    key = token_hex(64)
+
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(lambda _: refund(15000, (201, 200), key, returnId=good['id']), range(4)))
+    pending = results[0]
+    assert all(record == pending for record in results)
+    assert pending == refund(15000, 200, ' '+key+' ', returnId=good['id'], currency='UZS', reason=' Returned ')
+    for change in [dict(reason='Changed'), dict(provider='manual'), dict(returnId=bad['id']),
+                   dict(status='completed'), dict(providerRefundId='different')]:
+        refund(15000, 409, key, **{'returnId': good['id'], **change})
+    refund(15001, 409, key, returnId=good['id'])
+    refund(15000, 409, returnId=good['id'])
+    refund(32501, 409)
+    assert len(admin(path)['refunds']) == start+1 and admin(path)['remainingRefundable'] == 32500
+    assert admin('/audit-logs?limit=1')['total'] == logs+1 and refund_emails() == emails+1
+    assert admin(f"/audit-logs?action=refund.created&entityType=refund&entityId={pending['id']}")['total'] == 1
+    endpoint = '/refunds/'+str(pending['id'])
+    assert admin(endpoint, 'PATCH', dict(status='completed', providerRefundId='cash-receipt'))['completedAt']
+    assert pending == refund(15000, 200, key, returnId=good['id'])
+    admin(endpoint, 'PATCH', dict(status='failed'), 409)
+    refund(1, 409, returnId=good['id'], provider='manual')
+    assert admin(path)['remainingRefundable'] == 32500
+
+    manual = refund(5000, key='manual-refund', provider='manual')
+    refund(5000, 409, provider='manual')
+    admin('/refunds/'+str(manual['id']), 'PATCH', dict(status='failed'))
+    assert manual == refund(5000, 200, key='manual-refund', provider='manual')
+    with ThreadPoolExecutor(2) as pool:
+        race = list(pool.map(lambda i: refund(20000, (201, 409), reason=f'Claim {i}'), range(2)))
+    reserved, = [result for result in race if 'id' in result]
+    assert admin(path)['remainingRefundable'] == 12500
+    admin('/refunds/'+str(reserved['id']), 'PATCH', dict(status='failed'))
+    failed = refund(32500, returnId=bad['id'])
+    admin('/refunds/'+str(failed['id']), 'PATCH', dict(status='failed'))
+    refund(32500, provider='manual', status='completed', returnId=bad['id'])
+    refund(1, 409)
+    detail = admin(path)
+    assert detail['paid'] == detail['refunded'] == 47500 and detail['remainingRefundable'] == 0
+    assert len(detail['refunds']) == start+5 and detail['refunds'][0]['createdBy']
+    assert all('createdBy' not in r for r in call(path, token=buyer)['refunds'])
+    assert all(not {'requestKey', 'fingerprint', 'idempotencyKey'}.intersection(r) for r in detail['refunds'])
+    print('Verified refund replays, single audit and email, linked return guards and concurrent reservations.')
     assert stock()==before+1
     subjects=[m['Subject'] for m in mailbox('messages?limit=100')['messages'] if order['number'] in m['Subject']]
     for text in ['return requested','return approved','return rejected','refund recorded']:

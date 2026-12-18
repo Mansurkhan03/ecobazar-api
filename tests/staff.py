@@ -45,6 +45,9 @@ def verify_staff(call, admin, owner, customer, login, tag, pid, oid, password, c
     call(stock, 'POST', {}, finance, 403)
     call(order+'/transitions', 'POST', {}, finance, 403)
     assert 'transactions' in call(order, token=finance)
+    replay = call(order+'/refunds', 'POST', dict(reason='Returned', amount=5000, provider='manual', status='pending'),
+                  finance, 200, {'Idempotency-Key':'manual-refund'})
+    assert replay['createdBy'] == me['id'] and replay['status'] == 'pending'
     call('/admin/promo-codes', token=finance)
     call('/admin/returns', token=finance, expected=403)
 

@@ -175,7 +175,12 @@ if os.environ.get('SHOP_TEST_CLIENTS') == '1':
                    TEST_ORDER_ID=str(order['id']), TEST_BUYER=buyer))
     submitted, = call(f"/orders/{order['id']}", token=buyer)['returns']
     assert submitted['status'] == 'requested'
-    check_notifications(order, ['placed', 'shipped', 'delivered', 'return requested'])
+    check_notifications(order, ['placed', 'shipped', 'delivered', 'return requested',
+                                'refund recorded (pending, 100 UZS minor units)'])
+    recorded, = admin(f"/orders/{order['id']}")['refunds']
+    assert recorded['amount'] == 100 and recorded['status'] == 'pending'
+    assert admin(f"/audit-logs?action=refund.created&entityType=refund&entityId={recorded['id']}")['total'] == 1
+    admin(f"/refunds/{recorded['id']}", 'PATCH', dict(status='failed'))
     admin(f"/returns/{submitted['id']}/transitions", 'POST', dict(transition='reject'))
     assert admin(f"/products/{fixture['productId']}/variants")[0]['stockQuantity'] == 6
     assert admin(f"/inventory/movements?variantId={fixture['id']}&reason=manual_restock")['total'] == 1
