@@ -37,8 +37,8 @@ def verify_inventory(call, admin, buyer, pid, quote, place):
     assert [r['id'] for r in admin(low)['items']] == [primary['id']]
     admin('/orders/'+str(order['id'])+'/transitions','POST',dict(transition='cancel',version=order['version']))
     change = path+'/adjust-stock'
-    admin(change,'POST',dict(quantityDelta=-3,reason='manual_adjustment'),422)
-    admin(change,'POST',dict(quantityDelta=3,reason='manual_adjustment',note='stocktake'))
+    admin(change,'POST',dict(quantityDelta=-3,reason='manual_adjustment'),422,{'Idempotency-Key':token_hex(16)})
+    admin(change,'POST',dict(quantityDelta=3,reason='manual_adjustment',note='stocktake'),extra={'Idempotency-Key':token_hex(16)})
     assert [v['stockQuantity'] for v in admin(variants)] == [1,5]
     today = datetime.now(timezone.utc).date()
     history = admin(ledger+f'?variantId={vid}&from={today}&to={today}')['items']

@@ -9,6 +9,7 @@ use App\Component\InventoryMovement\InventoryMovementManager;
 use App\Component\Shop\Input;
 use App\Component\Shop\Records;
 use App\Component\User\CurrentUser;
+use App\Entity\InventoryMovement;
 use App\Entity\Product;
 use App\Entity\ProductVariant;
 use Doctrine\ORM\EntityManagerInterface;
@@ -172,17 +173,17 @@ final readonly class Inventory
         return $v;
     }
 
-    public function adjust(ProductVariant $variant, int $delta, string $reason, ?string $note): void
+    public function adjust(ProductVariant $variant, int $delta, string $reason, ?string $note, ?string $key = null): InventoryMovement
     {
         if ($delta === 0 || !in_array($reason, ['manual_restock', 'damaged_writeoff', 'inventory_count', 'manual_adjustment'], true)
             || ($reason === 'manual_restock' && $delta < 0) || ($reason === 'damaged_writeoff' && $delta > 0)) {
             Input::reject('quantityDelta');
         }
 
-        $this->move($variant, $delta, $reason, 'admin_adjustment', $variant->id, $this->actor->getUser()->getId(), $note);
+        return $this->move($variant, $delta, $reason, 'admin_adjustment', $variant->id, $this->actor->getUser()->getId(), $note, $key);
     }
 
-    public function move(ProductVariant $variant, int $delta, string $reason, string $type, int $reference, ?int $actor = null, ?string $note = null): void
+    public function move(ProductVariant $variant, int $delta, string $reason, string $type, int $reference, ?int $actor = null, ?string $note = null, ?string $key = null): InventoryMovement
     {
         $entry = $this->events->create();
         $entry->stockBefore = $variant->stockQuantity;
@@ -197,6 +198,7 @@ final readonly class Inventory
         $entry->createdAt = time();
         $entry->createdBy = $actor;
         $entry->note = $note;
+        $entry->idempotencyKey = $key;
         $variant->stockQuantity = $entry->stockAfter;
 
         if ($variant->isDefault) {
@@ -204,6 +206,8 @@ final readonly class Inventory
         }
 
         $this->ledger->save($entry, true);
+
+        return $entry;
     }
 }
 

@@ -1,5 +1,6 @@
 """Run against an isolated local test stack. Creates unique fixtures."""
 from sitemap import verify_sitemap
+from stock_retry import create_stock_fixture, verify_stock_retry
 from payme import verify_payme
 from returns import verify_returns
 import base64
@@ -35,7 +36,8 @@ def call(path, method='GET', data=None, token=None, expected=200, extra=None, cl
     except urllib.error.HTTPError as exc:
         result = exc
     raw = result.read()
-    assert result.status == expected, (method, path, result.status, raw[:240])
+    statuses = expected if isinstance(expected, tuple) else (expected,)
+    assert result.status in statuses, (method, path, result.status, raw[:240])
     return json.loads(raw) if raw and raw != b'null' else None
 def login(email, client=None):
     return call('/auth/login', 'POST', {'email':email,'password':password},client=client)['token']
@@ -77,8 +79,8 @@ assert counters["failures"] == baseline["checkout"]["failures"] + 1
 assert counters["rate"] == counters["failures"] / counters["attempts"]
 owner=login(admin_email)
 assert 'ROLE_ADMIN' in call('/me',token=owner)['roles']
-def admin(path,method='GET',data=None,expected=200):
-    return call('/admin'+path,method,data,owner,expected)
+def admin(path,method='GET',data=None,expected=200,extra=None):
+    return call('/admin'+path,method,data,owner,expected,extra)
 call('/admin/settings',expected=401)
 settings=admin('/settings')
 assert settings['currency']=='UZS' and settings['paymentMethods']==['cash']
@@ -165,9 +167,12 @@ assert order['paymentStatus']=='paid'
 metrics=admin('/analytics')
 assert metrics['revenue']==47500 and metrics['orders']==1 and metrics['units']==2
 if os.environ.get('SHOP_TEST_CLIENTS') == '1':
+    fixture = create_stock_fixture(admin, category['id'])
     subprocess.run(['node', 'tests/clients.cjs'], check=True, env=dict(os.environ,
-                   TEST_PRODUCT=str(pid), TEST_NAME=product['name'], TEST_OWNER=admin_email,
+                   TEST_VARIANT=str(fixture['id']), TEST_PRODUCT=str(pid), TEST_NAME=product['name'], TEST_OWNER=admin_email,
                    TEST_PASSWORD=password, TEST_ORDER=order['reference']))
+    assert admin(f"/products/{fixture['productId']}/variants")[0]['stockQuantity'] == 6
+    assert admin(f"/inventory/movements?variantId={fixture['id']}&reason=manual_restock")['total'] == 1
 # Two independently valid quotes compete for the final unit.
 for session in (buyer, other):
     call('/cart/items/'+str(pid), 'PUT', {'quantity':1}, session)
@@ -211,6 +216,7 @@ from staff import verify_staff
 verify_staff(call,admin,owner,customer,login,tag,pid,order['id'],password,compose)
 from checkout_pricing import verify_checkout_pricing
 verify_checkout_pricing(call, admin, buyer, pid, delivery['id'])
+verify_stock_retry(admin, category['id'])
 admin('/products/'+str(pid),'PATCH',{'published':False})
 call('/products/'+str(pid),expected=404)
 assert call('/orders/'+str(order['id']),token=buyer)['items'][0]['price']==21500

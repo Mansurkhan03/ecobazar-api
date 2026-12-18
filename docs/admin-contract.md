@@ -42,3 +42,7 @@ See [promo codes](promo_code.md) and [checkout discounts](storefront-contract.md
 GET /me returns id, roles and capabilities. ROLE_ADMIN grants every capability. Catalog managers have catalog and promos. Order managers have orders, fulfillment and customers. Finance managers have orders, payments, refunds, promos and audit. Roles combine. Only administrators have staff and administration (settings, overview, delivery, reviews and pages).
 GET /admin/staff lists active staff accounts. Supply email for an exact account lookup to grant a first role. PATCH /admin/staff/{id}/roles replaces managed roles using a roles array, including [] to revoke access. Changes revoke existing tokens. Self-demotion is forbidden. GET /admin/customers lists customer contacts. Lists accept page and limit (1–100).
 See [audit history](audit_log.md).
+
+## Manual inventory adjustments
+
+POST /api/admin/variants/{id}/adjust-stock requires an Idempotency-Key header and the [stock adjustment fields](inventory_movement.md). Generate one UUID per intent and reuse it on retry. Missing, blank or oversized keys return 422. A conflicting reuse returns 409. HTTP 200 retains the variant fields including current stockQuantity and adds movement, stockBefore and stockAfter. The balances refer to the original adjustment even after intervening sales.

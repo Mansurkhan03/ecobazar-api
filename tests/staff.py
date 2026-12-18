@@ -31,7 +31,10 @@ def verify_staff(call, admin, owner, customer, login, tag, pid, oid, password, c
     call(product, 'PATCH', dict(price=price+1, description=password), cat)
     variant = call(product+'/variants', token=cat)[0]
     stock = f"/admin/variants/{variant['id']}/adjust-stock"
-    call(stock, 'POST', dict(quantityDelta=1,reason='manual_restock',note=password), cat)
+    key = {'Idempotency-Key': 'catalog-'+tag}
+    adjustment = dict(quantityDelta=1,reason='manual_restock',note=password)
+    call(stock, 'POST', adjustment, cat, extra=key)
+    call(stock, 'POST', adjustment, owner, 409, key)
     ops = assign('ORDER')
     call(product, 'PATCH', dict(price=1), ops, 403)
     assert 'transactions' not in call(order, token=ops)

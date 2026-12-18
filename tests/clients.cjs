@@ -2,6 +2,32 @@ const { chromium, expect } = require(require.resolve('@playwright/test', {paths:
 const { spawn } = require('node:child_process')
 const { setTimeout: delay } = require('node:timers/promises')
 
+async function verifyStockRetry(page) {
+  const id = process.env.TEST_VARIANT
+  const keys = []
+  await page.route('**/admin/variants/'+id+'/adjust-stock', async route => {
+    const request = route.request()
+    keys.push(request.headers()['idempotency-key'])
+    if (keys.length > 1) return route.continue()
+    const committed = await route.fetch()
+    expect(committed.status()).toBe(200)
+    expect(await committed.json()).toMatchObject({stockBefore:2, stockAfter:6, stockQuantity:6})
+    await route.abort('connectionreset')
+  })
+  await page.getByRole('link', {name:/Ombor/}).click()
+  const row = page.getByRole('row').filter({hasText:'Retry '})
+  await row.getByRole('button', {name:'Adjust stock'}).click()
+  const dialog = page.getByRole('dialog', {name:'Adjust stock'})
+  await dialog.getByLabel('Quantity change').fill('4')
+  await dialog.getByLabel('Reason').selectOption('manual_restock')
+  await page.getByRole('button', {name:'Apply change'}).click()
+  await page.getByRole('button', {name:'Retry adjustment'}).click()
+  await expect(page.getByRole('status').filter({hasText:'Current stock: 6'})).toBeVisible()
+  expect(keys[0]).toBeTruthy()
+  expect(keys).toEqual([keys[0], keys[0]])
+  console.log('Verified live Admin retry after a committed response was dropped.')
+}
+
 async function run() {
   const servers = []
   let browser
@@ -47,6 +73,7 @@ async function run() {
     await expect(page.locator('tbody tr')).toHaveCount(3)
     await page.locator('summary').first().click()
     await expect(page.locator('pre').filter({hasText:'delivered'}).first()).toBeVisible()
+    await verifyStockRetry(page)
     console.log('Verified live admin staff and audit views with the order lifecycle.')
   } finally {
     if (browser) await browser.close()

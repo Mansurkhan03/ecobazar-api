@@ -100,6 +100,10 @@ final readonly class AuditListener
         }
         $keys = array_keys(get_object_vars($changes->after));
 
+        if ($type === 'product' && $keys === ['stock'] && $request?->attributes->get('_shop_stock_adjustment') === true) {
+            return;
+        }
+
         if ($keys === []) {
             return;
         }

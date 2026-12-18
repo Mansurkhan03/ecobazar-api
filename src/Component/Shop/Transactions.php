@@ -100,6 +100,14 @@ final readonly class Transactions
         }
     }
 
+    public function abortWrite(): void
+    {
+        $this->em->getConnection()->rollBack();
+        $attributes = $this->requests->getMainRequest()->attributes;
+        $attributes->remove('_shop_write');
+        $attributes->remove('_shop_events');
+    }
+
     #[AsEventListener(priority: 100)]
     public function finishWrite(ResponseEvent $event): void
     {
@@ -113,7 +121,7 @@ final readonly class Transactions
         $revision = $response->getStatusCode() === 409 && $event->getRequest()->attributes->get('_shop_quote_revision') === $response;
 
         if ($response->getStatusCode() >= 400 && !$revision) {
-            $connection->rollBack();
+            $this->abortWrite();
             return;
         }
 
