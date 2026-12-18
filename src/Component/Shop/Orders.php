@@ -12,6 +12,7 @@ use App\Component\PromoCode\Promotions;
 use App\Component\Purchase\OrderHistory;
 use App\Component\Purchase\OrderStatusChanged;
 use App\Component\Purchase\Shipment;
+use App\Component\Quote\QuoteRevision;
 use App\Entity\Delivery;
 use App\Entity\Product;
 use App\Entity\PromoCode;
@@ -19,6 +20,7 @@ use App\Entity\Purchase;
 use App\Entity\Quote;
 use App\Entity\User;
 use stdClass;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -34,7 +36,7 @@ use function time;
 
 final readonly class Orders
 {
-    public function __construct(private Promotions $promotions, private Inventory $inventory, private Catalog $catalog, private Records $rows, private Carts $carts, private Providers $providers, private OrderHistory $history, private Transactions $transactions, private PaymePaymentProvider $payme, private Ledger $ledger)
+    public function __construct(private RequestStack $requests, private Promotions $promotions, private Inventory $inventory, private Catalog $catalog, private Records $rows, private Carts $carts, private Providers $providers, private OrderHistory $history, private Transactions $transactions, private PaymePaymentProvider $payme, private Ledger $ledger)
     {
     }
 
@@ -62,18 +64,18 @@ final readonly class Orders
             }
 
             $item = new stdClass();
-            $item->id = $p->id;
-            $item->name = $p->name;
+            $item->productId = $item->id = $p->id;
+            $item->title = $item->name = $p->name;
             $item->orderItem = $variant->isDefault ? $p->id : -$variant->id;
             $item->variantId = $variant->id;
             $item->sku = $variant->sku;
             $item->variantLabel = $variant->label;
             $item->quantity = $line->quantity;
-            $item->price = $variant->price;
-            $item->amount = $variant->price * $line->quantity;
+            $item->unitPrice = $item->price = $variant->price;
+            $item->lineTotal = $item->amount = $item->unitPrice * $item->quantity;
             $result->items[] = $item;
             $result->lines[] = $this->line($p->name . ' · ' . $variant->label . ' × ' . $line->quantity, $item->amount);
-            $result->total += $item->amount;
+            $result->total += $item->lineTotal;
         }
 
         if ($result->items === []) {
@@ -84,7 +86,7 @@ final readonly class Orders
             throw new ConflictHttpException('Cart subtotal exceeds the supported maximum.');
         }
 
-        $result->subtotalBeforeDiscount = $result->total;
+        $result->subtotal = $result->subtotalBeforeDiscount = $result->total;
         $result->promoCode = $code;
         $result->promoCodeId = null;
         $result->discountAmount = 0;
@@ -120,6 +122,7 @@ final readonly class Orders
             throw new ConflictHttpException('Order total exceeds the supported maximum.');
         }
 
+        $result->shippingFee = $result->deliveryFee;
         $result->payments = $this->providers->list($result->currency, $result->total, $this->catalog->settings()->paymentMethods);
 
         foreach ($result->payments as $option) {
@@ -144,6 +147,11 @@ final readonly class Orders
         $address = Input::text($input->address ?? null, 'address', 2000);
         $code = isset($input->promoCode) ? $this->promotions->normalize($input->promoCode) : null;
         $view = $this->calculate($user, $address, (int) ($input->delivery ?? 0), (string) ($input->payment ?? ''), $code);
+        return $this->issueQuote($user, $address, $view);
+    }
+
+    private function issueQuote(User $user, string $address, object $view): object
+    {
         $view->id = null;
 
         if ($view->delivery !== '' && $view->payment !== '') {
@@ -162,11 +170,20 @@ final readonly class Orders
         }
 
         unset($view->promoCodeId);
+        $request = $this->requests->getCurrentRequest();
+
+        foreach ($view->items as $item) {
+            $product = $this->rows->get(Product::class, $item->productId);
+
+            if ($request !== null && isset($product->imageIds[0])) {
+                $item->imageUrl = $this->catalog->image($product->imageIds[0], $request)->url;
+            }
+        }
 
         return $view;
     }
 
-    public function place(User $user, int $quoteId, string $key, mixed $code = null): object
+    public function place(User $user, int $quoteId, string $key, mixed $code = null, ?int $expectedTotal = null): object
     {
         $this->transactions->lockCustomer($user->getId());
 
@@ -193,7 +210,13 @@ final readonly class Orders
         $this->transactions->lockCheckout($user->getId(), $quote->promoCodeId);
         $current = $this->calculate($user, $quote->address, $quote->delivery, $quote->payment, $quote->promoCode);
 
-        if ($quote->expires < time() || hash('sha256', json_encode($current, JSON_THROW_ON_ERROR)) !== $quote->fingerprint) {
+        $fingerprint = hash('sha256', json_encode($current, JSON_THROW_ON_ERROR));
+
+        if (($expectedTotal !== null && $current->total !== $expectedTotal) || $fingerprint !== $quote->fingerprint) {
+            return new QuoteRevision($this->issueQuote($user, $quote->address, $current));
+        }
+
+        if ($quote->expires < time()) {
             throw new ConflictHttpException('Your quote changed or expired. Review the latest total.');
         }
 

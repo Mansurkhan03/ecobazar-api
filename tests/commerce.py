@@ -209,6 +209,8 @@ from promos import verify_promos
 verify_promos(call, admin, owner, buyer, other, pid, delivery)
 from staff import verify_staff
 verify_staff(call,admin,owner,customer,login,tag,pid,order['id'],password,compose)
+from checkout_pricing import verify_checkout_pricing
+verify_checkout_pricing(call, admin, buyer, pid, delivery['id'])
 admin('/products/'+str(pid),'PATCH',{'published':False})
 call('/products/'+str(pid),expected=404)
 assert call('/orders/'+str(order['id']),token=buyer)['items'][0]['price']==21500

@@ -15,7 +15,7 @@
 '/cart/items/{id}': {put: [quantity, variantId]}
 /checkout/quote: {post: [address, delivery, payment, promoCode]}
 /payments/payme/webhook: {post: [jsonrpc, id, method, params]}
-/orders: {get: [], post: [quoteId, promoCode]}
+/orders: {get: [], post: [quoteId, promoCode, expectedTotal]}
 '/orders/{id}': {get: []}
 '/content/{slug}': {get: []}
 /admin/analytics: {get: []}

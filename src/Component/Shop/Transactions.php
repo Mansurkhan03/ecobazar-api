@@ -109,7 +109,10 @@ final readonly class Transactions
 
         $connection = $this->em->getConnection();
 
-        if ($event->getResponse()->getStatusCode() >= 400) {
+        $response = $event->getResponse();
+        $revision = $response->getStatusCode() === 409 && $event->getRequest()->attributes->get('_shop_quote_revision') === $response;
+
+        if ($response->getStatusCode() >= 400 && !$revision) {
             $connection->rollBack();
             return;
         }

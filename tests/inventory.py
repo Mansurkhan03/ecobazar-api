@@ -25,7 +25,8 @@ def verify_inventory(call, admin, buyer, pid, quote, place):
     q = quote(buyer)
     assert sorted(i['price'] for i in q['items']) == [13500,21500]
     order = place(buyer,q,token_hex(12))
-    assert q['items']==order['items']
+    assert all(item.get('imageUrl') for item in q['items'])
+    assert [{k: v for k, v in item.items() if k != 'imageUrl'} for item in q['items']] == order['items']
     assert [v['stockQuantity'] for v in admin(variants)] == [0,1]
     admin(path,'PATCH',dict(sku='UPDATED',label='New',isActive=False))
     summary = next(o for o in call('/orders', token=buyer)['items'] if o['id'] == order['id'])
