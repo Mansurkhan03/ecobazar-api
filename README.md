@@ -1,13 +1,33 @@
-# Ecobazar API
+# EcoBazar · Commerce API
 
-The PHP 8.5 backend for the independent Vue storefront and Admin panel. It derives from the GPL-3.0-or-later kadirov/api-starter-kit revision 3f9a30e577f44869e2b4033a00d950ea0edf4980. The upstream remote tracks the template. The origin remote targets mansurkhan03/ecobazar-api. Keep the upstream copyright and license notices.
+The PHP 8.5 and Symfony backend shared by the storefront and admin dashboard. It connects product availability, delivery quotes, orders and payment records so both applications work with the same inventory.
+
+[Storefront](https://github.com/Mansurkhan03/ecobazar-app) · [Commerce API](https://github.com/Mansurkhan03/ecobazar-api) · [Admin dashboard](https://github.com/Mansurkhan03/ecobazar-admin)
+
+## Follow a purchase
+
+| Stage | Design and implementation notes |
+| --- | --- |
+| Select a product | [Product variants](docs/product_variant.md) and [cart lines](docs/cart_line.md) describe what goes into a basket. |
+| Confirm the total | A [quote](docs/quote.md) captures the checkout terms. The order key identifies a retry of the same attempt. |
+| Place the order | [Purchase rules](docs/purchase.md) cover how the backend records the order and updates stock. |
+| Handle changes | [Inventory movements](docs/inventory_movement.md) and [refunds](docs/refund.md) document adjustments after checkout. |
+
+**Stack** · Symfony, API Platform, Doctrine ORM, MariaDB, Docker Compose
 
 ## Run locally
 
-1. Run `bin/bootstrap` to generate private credentials, start Docker, install locked dependencies, generate JWT keys and apply migrations.
-2. Provision the first owner using bin/compose exec -u www-data php bin/console shop:create-admin owner@example.com and enter a strong password at the prompt. The API ships without default accounts or sample sales.
-3. Set VITE_API_URL=http://localhost:8507/api in both frontends and use localhost consistently for the browser origins. Open /api/health for readiness and /api/docs for API Platform documentation. Use the Admin panel to create visible categories, published stocked products and an enabled local delivery method. Set its serviceArea to an address substring or *.
-4. For local password recovery run bin/compose --profile mail up -d and open the private development mailbox on localhost:8023. Set STOREFRONT_URL for the reset destination. Production requires a real SMTP relay and sender.
+Use a POSIX shell with Docker Compose, OpenSSL and Git. From a fresh checkout, run the following commands. The first prepares the local environment, installs dependencies, generates JWT keys and applies migrations. The second prompts for an owner password. Replace the example email with your local account address.
+
+```sh
+bin/bootstrap
+bin/compose exec -u www-data php bin/console shop:create-admin owner@example.com
+```
+
+- **Check startup.** Open [API health](http://localhost:8507/api/health) and [interactive documentation](http://localhost:8507/api/docs). A fresh database has no sample orders or products.
+- **Connect both clients.** Set `VITE_API_URL=http://localhost:8507/api` in each frontend's `.env.local`. Use `localhost` consistently for all three services.
+- **Try checkout.** In the admin dashboard, create a visible category, a published product with stock and an enabled delivery method. Set `serviceArea` to an address substring or `*` for local testing.
+- **Test password recovery.** Start the local mailbox with `bin/compose --profile mail up -d`, visit [localhost:8023](http://localhost:8023) and set `STOREFRONT_URL` for the reset destination. Production requires a real SMTP relay and sender.
 
 Use the pinned Composer lock on deployments. Do not run the template's ask:install, ask:deploy, or key replacement commands on a running shop.
 
@@ -44,3 +64,7 @@ Shared project requirements are preserved in docs/project/index.md and docs/proj
 The private local .env is created from .env.example by bin/setup-local. Existing local configuration is preserved. Generated credentials belong in .env.compose.
 
 The source design remains in the original workspace at ../docs/shopery.fig relative to this repository. It is 118 MB and is excluded from Git. For a separate checkout, place your own copy at docs/shopery.fig. See docs/project/README.md for the original location and checksum.
+
+## Attribution
+
+This project derives from the GPL-3.0-or-later kadirov/api-starter-kit revision 3f9a30e577f44869e2b4033a00d950ea0edf4980. The upstream remote tracks the template. The origin remote targets mansurkhan03/ecobazar-api. Keep the upstream copyright and license notices.
