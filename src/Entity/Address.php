@@ -21,6 +21,9 @@ class Address
     #[ORM\Column(type: 'text')]
     public string $address = '';
 
+    #[ORM\Column(nullable: true)]
+    public ?int $deliveryZoneId = null;
+
     public function getId(): ?int
     {
         return $this->id;

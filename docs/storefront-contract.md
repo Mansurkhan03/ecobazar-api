@@ -57,3 +57,5 @@ Public product price, stock, unit, variantId, variantLabel and sku describe the 
 
 Order detail checks pending payments every 5 seconds and active fulfillment, returns or refunds every 30 seconds, using the shortest applicable interval. Temporary read failures keep the last result and retry with backoff. Authorization and missing-order failures stop automatic reads. Only GET is retried.
 Allowed storefront origins can read the Retry-After response header for rate-limited requests.
+
+New orders include the selected zone name in their recorded delivery address. GET /settings provides storeName, storeAddress, contactEmail, contactPhone and currency. GET /delivery-zones lists active zones in display order. Send deliveryZoneId as a positive integer on saved addresses and POST /checkout/quote. Missing or null only permits universal delivery. The quote retains the ID and placement checks it again. Existing orders keep their address and currency.

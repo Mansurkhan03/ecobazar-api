@@ -30,6 +30,9 @@ class StoreSettings
     #[ORM\Column(type: 'json')]
     public array $paymentMethods = [];
 
+    #[ORM\Column]
+    public string $storeAddress = '';
+
     public function getId(): ?int
     {
         return $this->id;

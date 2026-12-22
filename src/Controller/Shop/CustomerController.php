@@ -76,7 +76,7 @@ final class CustomerController extends AbstractController
 
     #[Route('/me/addresses', methods: ['POST'])]
     #[Route('/me/addresses/{id<\d+>}', methods: ['PUT','DELETE'])]
-    public function writeAddress(Request $request, Records $rows, ?int $id = null): JsonResponse
+    public function writeAddress(Request $request, Records $rows, Catalog $catalog, ?int $id = null): JsonResponse
     {
         $user = $this->getUser();
         $address = $id === null ? $rows->createAddress() : $rows->get(Address::class, $id);
@@ -89,11 +89,19 @@ final class CustomerController extends AbstractController
             $rows->remove($address);
         } else {
             $address->owner = $user->getId();
-            $address->address = Input::text(Input::read($request, 'address')->address ?? null, 'address', 2000);
+            $input = Input::read($request, 'address', 'deliveryZoneId');
+            $address->deliveryZoneId = $catalog->activeZoneId($input->deliveryZoneId ?? null);
+            $address->address = Input::text($input->address ?? null, 'address', 2000);
             $rows->save($address);
         }
 
         return new JsonResponse(null, 204);
+    }
+
+    #[Route('/delivery-zones', methods: ['GET'])]
+    public function zones(Catalog $catalog): JsonResponse
+    {
+        return new JsonResponse($catalog->deliveryZones());
     }
 
     #[Route('/settings', methods: ['GET'])]
@@ -101,6 +109,7 @@ final class CustomerController extends AbstractController
     {
         $settings = $catalog->settings();
         $public = new stdClass();
+        $public->storeAddress = $settings->storeAddress;
         $public->storeName = $settings->storeName;
         $public->contactEmail = $settings->contactEmail;
         $public->contactPhone = $settings->contactPhone;
@@ -210,7 +219,7 @@ final class CustomerController extends AbstractController
     #[Route('/checkout/quote', methods: ['POST'])]
     public function quote(Request $request, Orders $orders): JsonResponse
     {
-        return new JsonResponse($orders->quote($this->getUser(), Input::read($request, 'address', 'delivery', 'payment', 'promoCode')));
+        return new JsonResponse($orders->quote($this->getUser(), Input::read($request, 'address', 'deliveryZoneId', 'delivery', 'payment', 'promoCode')));
     }
 
     #[Route('/orders', methods: ['GET'])]

@@ -6,7 +6,7 @@ namespace App\Component\Shop;
 
 use App\Component\Payment\Providers;
 use App\Component\ProductVariant\Inventory;
-use App\Entity\{Category, Delivery, Media, Page, Product, Purchase, Review, StoreSettings};
+use App\Entity\{Category, Delivery, DeliveryZone, Media, Page, Product, Purchase, Review, StoreSettings};
 use stdClass;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -41,6 +41,7 @@ final readonly class Administration
             'orders' => Purchase::class,
             'reviews' => Review::class,
             'delivery' => Delivery::class,
+            'delivery-zones' => DeliveryZone::class,
             'content' => Page::class,
             default => throw new NotFoundHttpException(),
         };
@@ -53,7 +54,7 @@ final readonly class Administration
         }
 
         $view = (object) get_object_vars($row);
-        $view->canDelete = !($row instanceof Product || $row instanceof StoreSettings);
+        $view->canDelete = !($row instanceof Product || $row instanceof DeliveryZone || $row instanceof StoreSettings);
 
         if ($row instanceof Product) {
             $view->variants = $this->inventory->listVariants($row->id);
@@ -88,6 +89,7 @@ final readonly class Administration
                 'products' => $row->published ? 'published' : 'unpublished',
                 'content' => $row->published ? 'published' : 'draft',
                 'categories' => $row->visible ? 'visible' : 'hidden',
+                'delivery-zones' => $row->isActive ? 'active' : 'inactive',
                 'delivery' => $row->enabled ? 'enabled' : 'disabled',
                 default => $row->status,
             };
@@ -110,22 +112,47 @@ final readonly class Administration
         $fields = match ($resource) {
             'products' => ['name','categoryId','description','price','currency','stock','unit','published','imageIds'],
             'categories' => ['name','visible'],
-            'delivery' => ['name','fee','currency','serviceArea','enabled'],
+            'delivery' => ['name','fee','currency','deliveryZoneId','enabled'],
+            'delivery-zones' => ['name','code','sortOrder','isActive'],
             'content' => ['slug','title','body','published'],
-            'settings' => ['storeName','contactEmail','contactPhone','paymentMethods','currency'],
+            'settings' => ['storeName','contactEmail','contactPhone','storeAddress','paymentMethods','currency'],
             default => throw new NotFoundHttpException(),
         };
-        $input = $resource === 'products' ? Input::read($request, 'variants', ...$fields) : Input::read($request, ...$fields);
+        if ($resource === 'delivery') {
+            $input = Input::read($request, 'serviceArea', ...$fields);
+
+            if (property_exists($input, 'serviceArea')) {
+                if ($input->serviceArea !== '*' || property_exists($input, 'deliveryZoneId')) {
+                    Input::reject('serviceArea');
+                }
+
+                $input->deliveryZoneId = null;
+            }
+        } else {
+            $input = $resource === 'products' ? Input::read($request, 'variants', ...$fields) : Input::read($request, ...$fields);
+        }
+
         $row = $id !== null ? $this->rows->get($this->type($resource), $id) : match ($resource) {
             'products' => $this->rows->createProduct(),
             'categories' => $this->rows->createCategory(),
             'delivery' => $this->rows->createDelivery(),
+            'delivery-zones' => $this->rows->createDeliveryZone(),
             'content' => $this->rows->createPage(),
             'settings' => $this->catalog->settings(),
         };
 
         foreach ($fields as $field) {
             if (!property_exists($input, $field) && ($request->isMethod('PATCH') || $field === 'imageIds')) {
+                continue;
+            }
+
+            if ($field === 'deliveryZoneId') {
+                if (!property_exists($input, $field)) {
+                    Input::reject($field);
+                }
+
+                $row->deliveryZoneId = $this->catalog->activeZoneId($input->deliveryZoneId);
+                $row->serviceArea = $row->deliveryZoneId === null ? '*' : $this->rows->get(DeliveryZone::class, $row->deliveryZoneId)->name;
                 continue;
             }
 
@@ -146,6 +173,14 @@ final readonly class Administration
 
         if ($row instanceof Product && $this->rows->find(Category::class, $row->categoryId) === null) {
             Input::reject('categoryId');
+        }
+
+        if ($row instanceof DeliveryZone) {
+            foreach ($this->rows->list(DeliveryZone::class, 'code', $row->code) as $existing) {
+                if ($existing->id !== $row->id) {
+                    Input::reject('code');
+                }
+            }
         }
 
         $this->rows->save($row);
@@ -179,15 +214,23 @@ final readonly class Administration
             return $value;
         }
 
-        if (in_array($field, ['published','enabled','visible'], true)) {
+        if (in_array($field, ['published','enabled','visible','isActive'], true)) {
             return Input::flag($value, $field);
         }
 
-        if (in_array($field, ['categoryId','stock','price','fee'], true)) {
+        if (in_array($field, ['categoryId','stock','price','fee','sortOrder'], true)) {
             return Input::number($value, $field);
         }
 
+        if ($field === 'storeAddress' && $value === '') {
+            return '';
+        }
+
         $text = Input::text($value, $field, in_array($field, ['description','body'], true) ? 60000 : 255);
+
+        if ($field === 'code' && preg_match('/^[A-Z0-9_-]{1,64}$/D', $text) !== 1) {
+            Input::reject($field);
+        }
 
         if ($field === 'currency' && preg_match('/^[A-Z]{3}$/D', $text) !== 1) {
             Input::reject($field);

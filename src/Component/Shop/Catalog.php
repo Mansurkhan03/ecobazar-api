@@ -7,6 +7,7 @@ namespace App\Component\Shop;
 use App\Component\Core\ParameterGetter;
 use App\Component\ProductVariant\Inventory;
 use App\Entity\Category;
+use App\Entity\DeliveryZone;
 use App\Entity\Media;
 use App\Entity\Product;
 use App\Entity\Review;
@@ -46,6 +47,26 @@ final readonly class Catalog
         $settings->storeName = 'Ecobazar';
         $settings->paymentMethods = ['cash'];
         return $settings;
+    }
+
+    public function deliveryZones(): array
+    {
+        return $this->database->fetchAllAssociative('SELECT id, code, name FROM shop_delivery_zone WHERE is_active = 1 ORDER BY sort_order, id');
+    }
+
+    public function activeZoneId(mixed $value): ?int
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $id = Input::number($value, 'deliveryZoneId', 1);
+
+        if ($this->rows->find(DeliveryZone::class, $id)?->isActive !== true) {
+            Input::reject('deliveryZoneId');
+        }
+
+        return $id;
     }
 
     public function categories(): array

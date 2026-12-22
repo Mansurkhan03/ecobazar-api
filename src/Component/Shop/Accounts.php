@@ -89,6 +89,7 @@ final readonly class Accounts
             $view = new stdClass();
             $view->id = $address->id;
             $view->address = $address->address;
+            $view->deliveryZoneId = $address->deliveryZoneId;
             return $view;
         }, $this->rows->list(Address::class, 'owner', $user->getId()));
         $result->orders = array_map($this->orders->view(...), $this->rows->list(Purchase::class, 'owner', $user->getId()));

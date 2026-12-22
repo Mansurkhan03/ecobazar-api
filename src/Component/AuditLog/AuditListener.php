@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Component\AuditLog;
 
 use App\Component\User\CurrentUser;
-use App\Entity\{Category,Delivery,Media,Page,Product,ProductVariant,PromoCode,Purchase,Refund,ReturnRequest,Review,StoreSettings,User};
+use App\Entity\{Category,Delivery,DeliveryZone,Media,Page,Product,ProductVariant,PromoCode,Purchase,Refund,ReturnRequest,Review,StoreSettings,User};
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
 use Doctrine\ORM\Event\{PostPersistEventArgs, PreRemoveEventArgs, PreUpdateEventArgs};
 use Doctrine\ORM\Events;
@@ -69,11 +69,12 @@ final readonly class AuditListener
             $entity instanceof ReturnRequest => ['return_request',['status','itemsJson','inspectionNotes']],
             $entity instanceof Refund => ['refund',['amount','currency','status','provider','completedAt','purchase','providerRefundId']],
             $entity instanceof PromoCode => ['promo_code',['code','discountType','discountValue','maxDiscountAmount','minCartTotal','startsAt','expiresAt','usageLimit','perCustomerLimit','isActive']],
-            $entity instanceof StoreSettings => ['store_settings',['paymentMethods','currency','storeName','contactEmail','contactPhone']],
+            $entity instanceof StoreSettings => ['store_settings',['paymentMethods','currency','storeName','storeAddress','contactEmail','contactPhone']],
             $entity instanceof User => ['user',['roles']],
             $entity instanceof Review => ['review',['status']],
             $entity instanceof Category => ['category',['visible','name']],
-            $entity instanceof Delivery => ['delivery',['enabled','fee','currency','serviceArea','name']],
+            $entity instanceof DeliveryZone => ['delivery_zone',['name','code','isActive','sortOrder']],
+            $entity instanceof Delivery => ['delivery',['enabled','fee','currency','deliveryZoneId','name']],
             $entity instanceof Page => ['page',['published','slug','body','title']],
             $entity instanceof Media => ['media',['created']],
             default => ['',[]],
@@ -140,7 +141,7 @@ final readonly class AuditListener
         return match($key) {
             'purchase' => $value->getId(),
             'roles' => array_values($value),
-            'trackingUrl','providerRefundId','serviceArea','body','description','inspectionNotes','contactPhone','contactEmail' => '[redacted]',
+            'trackingUrl','providerRefundId','storeAddress','body','description','inspectionNotes','contactPhone','contactEmail' => '[redacted]',
             default => $value,
         };
     }

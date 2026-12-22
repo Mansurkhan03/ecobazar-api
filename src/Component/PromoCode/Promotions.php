@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Component\PromoCode;
 
+use App\Component\Shop\Catalog;
 use App\Component\Shop\Input;
 use App\Entity\PromoCode;
 use App\Entity\Purchase;
@@ -24,7 +25,7 @@ final readonly class Promotions
 {
     public const FIELDS = ['code', 'discountType', 'discountValue', 'maxDiscountAmount', 'minCartTotal', 'startsAt', 'expiresAt', 'usageLimit', 'perCustomerLimit', 'isActive'];
 
-    public function __construct(private EntityManagerInterface $em, private PromoCodeFactory $factory, private PromoCodeManager $manager)
+    public function __construct(private Catalog $catalog, private EntityManagerInterface $em, private PromoCodeFactory $factory, private PromoCodeManager $manager)
     {
     }
 
@@ -43,6 +44,10 @@ final readonly class Promotions
     {
         $promo = $existing ?? $this->factory->create();
         $promo->createdAt ??= time();
+
+        if ($existing === null) {
+            $promo->currency = $this->catalog->currency();
+        }
 
         foreach (self::FIELDS as $field) {
             if (!property_exists($input, $field)) {
@@ -107,7 +112,7 @@ final readonly class Promotions
             throw new PromoError('promo_invalid', 'Promo code not found.');
         }
 
-        if (!$promo->isActive) {
+        if (!$promo->isActive || $promo->currency !== $this->catalog->currency()) {
             throw new PromoError('promo_inactive', 'This promo code is inactive.');
         }
 

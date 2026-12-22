@@ -16,7 +16,19 @@ cleanup() {
 trap cleanup EXIT
 bin/compose --profile mail up -d
 bin/compose exec -T php chown www-data:www-data public/uploads
+bin/compose exec -T -u www-data php bin/console doctrine:migrations:migrate 'DoctrineMigrations\Version20261218000300' --no-interaction
+test_sql() {
+    bin/compose exec -T db sh -ec 'MYSQL_PWD="$MARIADB_PASSWORD" mariadb -u "$MARIADB_USER" -N "$MARIADB_DATABASE"'
+}
+test_sql <<'SQL'
+INSERT INTO shop_delivery(name,fee,currency,service_area,enabled) VALUES
+('legacy-1',100,'UZS','North',1),('legacy-2',200,'UZS','North',1),('legacy-3',300,'UZS','*',1);
+SQL
 bin/compose exec -T -u www-data php bin/console doctrine:migrations:migrate --no-interaction
+test "$(echo "SELECT COUNT(*) FROM shop_delivery d JOIN shop_delivery_zone z ON z.id=d.delivery_zone_id WHERE z.name='North'" | test_sql)" = 2
+test "$(echo 'SELECT COUNT(*) FROM shop_delivery_zone' | test_sql)" = 1
+test "$(echo 'SELECT fee FROM shop_delivery WHERE delivery_zone_id IS NULL' | test_sql)" = 300
+echo "DELETE FROM shop_delivery WHERE name LIKE 'legacy-%'; DELETE FROM shop_delivery_zone WHERE code LIKE 'LEGACY-%';" | test_sql
 curl -fsS "$SHOP_TEST_URL/health"
 python3 tests/commerce.py
 image_hash=$(bin/compose exec -T php sh -ec 'sha256sum public/uploads/*.webp')

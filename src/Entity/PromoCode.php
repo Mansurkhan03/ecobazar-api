@@ -54,6 +54,9 @@ class PromoCode
     #[ORM\Column]
     public int $updatedAt;
 
+    #[ORM\Column(length: 3)]
+    public string $currency = '';
+
     public function getId(): ?int
     {
         return $this->id;

@@ -52,7 +52,7 @@ final class AdminController extends AbstractController
         return new JsonResponse($view);
     }
 
-    #[Route('/{resource}', requirements: ['resource' => 'products|categories|delivery|content|orders|reviews'], methods: ['GET','POST'])]
+    #[Route('/{resource}', requirements: ['resource' => 'products|categories|delivery|delivery-zones|content|orders|reviews'], methods: ['GET','POST'])]
     #[IsGranted('shop.resource', subject:'resource')]
     public function collect(string $resource, Request $request, Administration $admin): JsonResponse
     {
@@ -67,7 +67,7 @@ final class AdminController extends AbstractController
         return new JsonResponse($admin->write($resource, $request, null), 201);
     }
 
-    #[Route('/{resource}/{id<\d+>}', requirements: ['resource' => 'products|categories|delivery|content|orders|reviews'], methods: ['GET','PATCH','DELETE'])]
+    #[Route('/{resource}/{id<\d+>}', requirements: ['resource' => 'products|categories|delivery|delivery-zones|content|orders|reviews'], methods: ['GET','PATCH','DELETE'])]
     #[IsGranted('shop.resource', subject:'resource')]
     public function manage(string $resource, int $id, Request $request, Administration $admin, Records $rows, Ledger $ledger, Returns $returns, Refunds $refunds): JsonResponse
     {

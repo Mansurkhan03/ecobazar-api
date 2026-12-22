@@ -39,6 +39,9 @@ class Quote
     #[ORM\Column(length: 64, nullable: true)]
     public ?string $promoCode = null;
 
+    #[ORM\Column(nullable: true)]
+    public ?int $deliveryZoneId = null;
+
     public function getId(): ?int
     {
         return $this->id;

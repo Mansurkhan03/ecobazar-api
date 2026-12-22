@@ -14,6 +14,7 @@ use App\Component\Purchase\OrderStatusChanged;
 use App\Component\Purchase\Shipment;
 use App\Component\Quote\QuoteRevision;
 use App\Entity\Delivery;
+use App\Entity\DeliveryZone;
 use App\Entity\Product;
 use App\Entity\PromoCode;
 use App\Entity\Purchase;
@@ -30,7 +31,6 @@ use function hash;
 use function in_array;
 use function json_decode;
 use function json_encode;
-use function mb_stripos;
 use function random_bytes;
 use function time;
 
@@ -40,9 +40,11 @@ final readonly class Orders
     {
     }
 
-    public function calculate(User $user, string $address, int $delivery, string $payment, ?string $code): object
+    public function calculate(User $user, ?int $zoneId, int $delivery, string $payment, ?string $code): object
     {
         $result = new stdClass();
+        $result->deliveryZoneId = $this->catalog->activeZoneId($zoneId);
+        $result->deliveryZoneName = $zoneId === null ? null : $this->rows->get(DeliveryZone::class, $zoneId)->name;
         $result->currency = $this->catalog->currency();
         $result->deliveries = [];
         $result->payments = [];
@@ -100,7 +102,7 @@ final readonly class Orders
         }
 
         foreach ($this->rows->list(Delivery::class, 'enabled', true) as $method) {
-            if ($method->currency !== $result->currency || ($method->serviceArea !== '*' && mb_stripos($address, $method->serviceArea) === false)) {
+            if ($method->currency !== $result->currency || ($method->deliveryZoneId !== null && $method->deliveryZoneId !== $zoneId)) {
                 continue;
             }
 
@@ -146,7 +148,8 @@ final readonly class Orders
     {
         $address = Input::text($input->address ?? null, 'address', 2000);
         $code = isset($input->promoCode) ? $this->promotions->normalize($input->promoCode) : null;
-        $view = $this->calculate($user, $address, (int) ($input->delivery ?? 0), (string) ($input->payment ?? ''), $code);
+        $zoneId = isset($input->deliveryZoneId) ? Input::number($input->deliveryZoneId, 'deliveryZoneId', 1) : null;
+        $view = $this->calculate($user, $zoneId, (int) ($input->delivery ?? 0), (string) ($input->payment ?? ''), $code);
         return $this->issueQuote($user, $address, $view);
     }
 
@@ -158,6 +161,7 @@ final readonly class Orders
             $quote = $this->rows->createQuote();
             $quote->owner = $user->getId();
             $quote->address = $address;
+            $quote->deliveryZoneId = $view->deliveryZoneId;
             $quote->delivery = $view->delivery;
             $quote->payment = $view->payment;
             $quote->promoCode = $view->promoCode;
@@ -208,7 +212,7 @@ final readonly class Orders
         }
 
         $this->transactions->lockCheckout($user->getId(), $quote->promoCodeId);
-        $current = $this->calculate($user, $quote->address, $quote->delivery, $quote->payment, $quote->promoCode);
+        $current = $this->calculate($user, $quote->deliveryZoneId, $quote->delivery, $quote->payment, $quote->promoCode);
 
         $fingerprint = hash('sha256', json_encode($current, JSON_THROW_ON_ERROR));
 
@@ -225,6 +229,12 @@ final readonly class Orders
         $order->customerName = $user->name;
         $order->customerEmail = $user->getEmail();
         $order->address = $quote->address;
+
+        if ($current->deliveryZoneName !== null) {
+            $order->address .= ', ' . $current->deliveryZoneName;
+        }
+
+        $order->deliveryZoneId = $quote->deliveryZoneId;
         $order->quoteId = $quoteId;
         $order->requestKey = $key;
         $order->reference = 'EC-' . bin2hex(random_bytes(8));

@@ -1,6 +1,6 @@
 # Commerce behavior
 
-The customer and Admin contract documents describe the client payloads. Public catalog reads require both a published product and visible category. Public page bodies are plain text. All money fields are nonnegative integer minor units in one store currency. Development defaults to UZS (tiyin), UTC, tax-inclusive prices and cash on delivery. No implicit discounts or additional taxes. Delivery areas use case-insensitive address substring matching or * for all addresses. Owners configure these policies and actual delivery methods before release.
+The customer and Admin contract documents describe the client payloads. Public catalog reads require both a published product and visible category. Public page bodies are plain text. All money fields are nonnegative integer minor units in one store currency. Development defaults to UZS (tiyin), UTC, tax-inclusive prices and cash on delivery. No implicit discounts or additional taxes. Delivery uses an exact active zone ID or a universal method. Address text never determines eligibility. Owners configure these policies and actual delivery methods before release.
 
 Customers authenticate for checkout, addresses, wishlist and review submission. Guest carts use a random HttpOnly cookie. Login combines guest and customer quantities up to available stock. A customer may submit one review per product, with a 1–5 rating. Only approved reviews contribute to public results. Unavailable wishlist products disappear from public views and unavailable cart lines block checkout.
 

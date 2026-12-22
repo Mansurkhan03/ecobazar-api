@@ -30,6 +30,9 @@ class Delivery
     #[ORM\Column(type: 'boolean')]
     public bool $enabled = false;
 
+    #[ORM\Column(nullable: true)]
+    public ?int $deliveryZoneId = null;
+
     public function getId(): ?int
     {
         return $this->id;

@@ -122,15 +122,21 @@ def quote(token):
     return call('/checkout/quote','POST',{'address':'Market Street','delivery':delivery['id'],'payment':'cash'},token)
 def place(token,q,key,expected=200):
     return call('/orders','POST',{'quoteId':q['id']},token,expected,{'Idempotency-Key':key})
+from zones import verify_zones
+south = verify_zones(call, admin, buyer, delivery["id"], place)
 old=quote(buyer)
 assert old['total']==46500
 admin('/delivery/'+str(delivery['id']),'PATCH',{'fee':4500})
 place(buyer,old,tag,409)
-valid=quote(buyer)
+valid=call('/checkout/quote','POST',dict(address='Market Street',deliveryZoneId=south,
+            delivery=delivery['id'],payment='cash'),buyer)
 assert valid['total']==47500
 with concurrent.futures.ThreadPoolExecutor(2) as pool:
     receipts=list(pool.map(lambda _:place(buyer,valid,tag),range(2)))
 order=receipts[0]
+assert order['deliveryZoneId'] == south and order['address'] == 'Market Street, South'
+admin('/delivery-zones/'+str(south), 'PATCH', dict(isActive=False,name='Changed'))
+assert call('/orders/'+str(order['id']),token=buyer)['address'] == 'Market Street, South'
 assert order['id']==receipts[1]['id'] and order['paymentStatus']=='pending'
 assert call('/products/'+str(pid))['stock']==1
 call('/orders/'+str(order['id']),token=other,expected=404)
@@ -262,6 +268,8 @@ assert admin('/analytics')['series'] == []
 assert [m['id'] for m in admin('/settings')['availablePaymentMethods']] == ['cash']
 admin('/settings','PATCH',{'paymentMethods':['cash','payme']},422)
 assert call('/products')['items']==[]
+euro = admin('/promo-codes','POST',dict(code='EURO17', discountType='fixed_amount',discountValue=100),201)
+assert euro['currency']=='EUR'
 assert admin('/orders/'+str(order['id']))['currency']=='UZS'
 admin('/settings','PATCH',{'currency':'UZS'})
 print('Verified competing checkouts, cancellation, SMTP recovery and single-use reset.')
@@ -269,6 +277,10 @@ print('Verified competing checkouts, cancellation, SMTP recovery and single-use 
 from analytics import verify_analytics
 verify_analytics(call, admin, customer('report'+tag), category['id'], delivery['id'], compose)
 verify_catalog_offers(call, admin, category['id'])
+promo_buyer = customer('zone'+tag)
+probe = call('/products?q=OfferProbe&sort=price')['items'][0]
+call('/cart/items/'+str(probe['id']), 'PUT', dict(quantity=1), promo_buyer)
+assert call('/checkout/quote','POST',dict(address='Road', promoCode='EURO17'),promo_buyer,422)['code']=='promo_inactive'
 
 request = urllib.request.Request(root + '/products', headers={'Origin': 'http://127.0.0.1:5185'})
 with urllib.request.urlopen(request, timeout=20) as response:

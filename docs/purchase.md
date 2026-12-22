@@ -18,3 +18,5 @@ See [tracking](fulfillment.md), [returns and inspection](return_request.md) and 
 See [variant selection and snapshots](product_variant.md) and [stock accounting](inventory_movement.md) for inventory behavior.
 
 See [promo codes](promo_code.md) and [checkout discounts](storefront-contract.md#checkout-discounts). Payment and refundable balances use the final discounted order total including shipping.
+
+deliveryZoneId is a nullable snapshot reference. The recorded address and currency are not changed by zone or settings edits.

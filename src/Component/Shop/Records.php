@@ -11,7 +11,9 @@ use App\Component\CartLine\CartLineManager;
 use App\Component\Category\CategoryFactory;
 use App\Component\Category\CategoryManager;
 use App\Component\Delivery\DeliveryFactory;
+use App\Component\DeliveryZone\DeliveryZoneFactory;
 use App\Component\Delivery\DeliveryManager;
+use App\Component\DeliveryZone\DeliveryZoneManager;
 use App\Component\Media\MediaFactory;
 use App\Component\Media\MediaManager;
 use App\Component\Page\PageFactory;
@@ -34,6 +36,7 @@ use App\Entity\Address;
 use App\Entity\CartLine;
 use App\Entity\Category;
 use App\Entity\Delivery;
+use App\Entity\DeliveryZone;
 use App\Entity\Media;
 use App\Entity\Page;
 use App\Entity\Product;
@@ -65,7 +68,9 @@ final readonly class Records
         private CartLineFactory $cartlineFactory,
         private CartLineManager $cartlineManager,
         private DeliveryFactory $deliveryFactory,
+        private DeliveryZoneFactory $deliveryZoneFactory,
         private DeliveryManager $deliveryManager,
+        private DeliveryZoneManager $deliveryZoneManager,
         private PageFactory $pageFactory,
         private PageManager $pageManager,
         private StoreSettingsFactory $storesettingsFactory,
@@ -119,6 +124,11 @@ final readonly class Records
         return $this->deliveryFactory->create();
     }
 
+    public function createDeliveryZone(): DeliveryZone
+    {
+        return $this->deliveryZoneFactory->create();
+    }
+
     public function createPage(): Page
     {
         return $this->pageFactory->create();
@@ -155,6 +165,7 @@ final readonly class Records
             Review::class => $this->reviewManager->save($row, true),
             CartLine::class => $this->cartlineManager->save($row, true),
             Delivery::class => $this->deliveryManager->save($row, true),
+            DeliveryZone::class => $this->deliveryZoneManager->save($row, true),
             Page::class => $this->pageManager->save($row, true),
             StoreSettings::class => $this->storesettingsManager->save($row, true),
             Quote::class => $this->quoteManager->save($row, true),
@@ -190,4 +201,3 @@ final readonly class Records
         $this->em->flush();
     }
 }
-

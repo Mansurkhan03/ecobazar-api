@@ -93,6 +93,9 @@ class Purchase
     #[ORM\Column(type: 'bigint')]
     public int $discountAmount = 0;
 
+    #[ORM\Column(nullable: true)]
+    public ?int $deliveryZoneId = null;
+
     public function getId(): ?int
     {
         return $this->id;
