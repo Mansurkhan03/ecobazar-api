@@ -8,6 +8,12 @@ framework:
     #esi: true
     #fragments: true
 
+when@prod:
+    framework:
+        session:
+            cookie_secure: true
+            cookie_samesite: none
+
 when@test:
     framework:
         test: true

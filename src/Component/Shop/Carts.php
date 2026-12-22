@@ -46,7 +46,13 @@ final readonly class Carts
     public function attach(Request $request, Response $response): Response
     {
         if ($request->attributes->has('_guest')) {
-            $response->headers->setCookie(Cookie::create('shop_cart', $request->attributes->get('_guest'))->withSecure($request->isSecure() || $this->parameters->getBool('shop.secure_cookies'))->withHttpOnly(true)->withSameSite('lax')->withExpires('+30 days'));
+            $crossSite = $this->parameters->getBool('shop.secure_cookies');
+            $cookie = Cookie::create('shop_cart', $request->attributes->get('_guest'))
+                ->withSecure($crossSite || $request->isSecure())
+                ->withHttpOnly(true)
+                ->withSameSite($crossSite ? Cookie::SAMESITE_NONE : Cookie::SAMESITE_LAX)
+                ->withExpires('+30 days');
+            $response->headers->setCookie($cookie);
         }
 
         return $response;
