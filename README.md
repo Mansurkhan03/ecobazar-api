@@ -38,6 +38,6 @@ The GPL-3.0-or-later declaration in composer.json and upstream notices are retai
 
 Shared project requirements are preserved in docs/project/index.md and docs/project/tech.md. The original implementation plans are in plans/. The sibling repositories are ecobazar-app and ecobazar-admin.
 
-The private local .env is created from .env.example by bin/setup-local. Existing local configuration is preserved. Generated credentials belong in .env.compose.
+On first setup, `bin/setup-local` installs the tracked defaults from `.env.example` as `.env` (0644) so the container's `www-data` user can read them. Keep credentials in `.env.compose` (created with mode 0600). Existing files and their permissions are preserved. If an older checkout fails the bootstrap read check, inspect the bind mount and grant the container's PHP user read access to `.env` only. Keep private overrides out of the shared defaults.
 
 The source design remains in the original workspace at ../docs/shopery.fig relative to this repository. It is 118 MB and is excluded from Git. For a separate checkout, place your own copy at docs/shopery.fig. See docs/project/README.md for the original location and checksum.

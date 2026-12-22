@@ -2,10 +2,12 @@
 set -eu
 cd "$(dirname "$0")/.."
 umask 077
-if [ ! -e .env ]; then
-  cp .env.example .env
+if [ ! -e .env ] && [ ! -L .env ]; then
+  # Symfony runs as www-data inside the bind mount. Only the tracked
+  # defaults may be shared. Never change permissions on a user's .env.
+  install -m 0644 .env.example .env
 fi
-if [ ! -e .env.compose ]; then
+if [ ! -e .env.compose ] && [ ! -L .env.compose ]; then
   for name in DATABASE_PASSWORD APP_SECRET JWT_PASSPHRASE; do
     printf '%s=' "$name"
     openssl rand -hex 32

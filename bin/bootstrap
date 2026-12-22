@@ -3,6 +3,10 @@ set -eu
 cd "$(dirname "$0")/.."
 bin/setup-local
 bin/compose up -d --build
+if ! bin/compose exec -T -u www-data php test -r /var/www/html/.env; then
+    echo "Symfony cannot read .env as www-data. Check the bind mount and grant read access to the PHP user. Keep .env.compose private." >&2
+    exit 1
+fi
 if [ "$(bin/compose exec -T php printenv APP_ENV || true)" = prod ]; then
     bin/compose exec -T php composer install --no-dev --optimize-autoloader --no-interaction --no-scripts
 else

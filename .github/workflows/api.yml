@@ -5,6 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: sh tests/setup-local.sh
       - run: bin/bootstrap
       - run: bin/compose exec -T php composer audit --abandoned=report
       - run: bin/compose exec -T -u www-data php bin/console lint:container
