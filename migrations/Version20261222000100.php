@@ -30,9 +30,11 @@ final class Version20261222000100 extends AbstractMigration
             SET d.delivery_zone_id = z.id');
         $this->addSql("ALTER TABLE shop_store_settings ADD store_address VARCHAR(255) NOT NULL DEFAULT ''");
         $this->addSql("ALTER TABLE shop_promo_code ADD currency VARCHAR(3) NOT NULL DEFAULT 'UZS'");
-        $this->addSql("UPDATE shop_promo_code SET currency = COALESCE(
+        $this->addSql(
+            "UPDATE shop_promo_code SET currency = COALESCE(
             (SELECT NULLIF(currency, '') FROM shop_store_settings ORDER BY id LIMIT 1), ?)",
-            [$_ENV['SHOP_CURRENCY'] ?? $_SERVER['SHOP_CURRENCY'] ?? 'UZS']);
+            [$_ENV['SHOP_CURRENCY'] ?? $_SERVER['SHOP_CURRENCY'] ?? 'UZS']
+        );
     }
 
     public function down(Schema $schema): void

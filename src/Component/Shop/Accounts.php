@@ -10,7 +10,6 @@ use App\Component\Staff\Permissions;
 use App\Component\User\UserFactory;
 use App\Component\User\UserManager;
 use App\Entity\Address;
-use App\Entity\Purchase;
 use App\Entity\Recovery;
 use App\Entity\User;
 use App\Repository\UserRepository;
@@ -33,7 +32,7 @@ use function time;
 
 final readonly class Accounts
 {
-    public function __construct(private UserRepository $users, private UserFactory $factory, private UserManager $manager, private UserPasswordHasherInterface $hasher, private JWTTokenManagerInterface $jwt, private ParameterGetter $params, private Carts $carts, private Orders $orders, private Records $rows, private RecoveryMailer $mailer)
+    public function __construct(private UserRepository $users, private UserFactory $factory, private UserManager $manager, private UserPasswordHasherInterface $hasher, private JWTTokenManagerInterface $jwt, private ParameterGetter $params, private Carts $carts, private Records $rows, private RecoveryMailer $mailer)
     {
     }
 
@@ -92,7 +91,6 @@ final readonly class Accounts
             $view->deliveryZoneId = $address->deliveryZoneId;
             return $view;
         }, $this->rows->list(Address::class, 'owner', $user->getId()));
-        $result->orders = array_map($this->orders->view(...), $this->rows->list(Purchase::class, 'owner', $user->getId()));
         return $result;
     }
 

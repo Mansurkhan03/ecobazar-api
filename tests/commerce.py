@@ -127,13 +127,21 @@ south = verify_zones(call, admin, buyer, delivery["id"], place)
 old=quote(buyer)
 assert old['total']==46500
 admin('/delivery/'+str(delivery['id']),'PATCH',{'fee':4500})
-place(buyer,old,tag,409)
+for _ in range(2):
+    revision = place(buyer, old, tag, 409)
+    assert revision['code'] == 'PRICE_CHANGED' and revision['quote']['total'] == 47500
+    assert revision['quote']['deliveryFee'] == 4500 and revision['quote']['id'] != old['id']
+    assert call('/orders', token=buyer)['total'] == 0
+    assert call('/products/'+str(pid))['stock'] == 3
 valid=call('/checkout/quote','POST',dict(address='Market Street',deliveryZoneId=south,
             delivery=delivery['id'],payment='cash'),buyer)
 assert valid['total']==47500
 with concurrent.futures.ThreadPoolExecutor(2) as pool:
     receipts=list(pool.map(lambda _:place(buyer,valid,tag),range(2)))
 order=receipts[0]
+assert place(buyer, valid, tag)['id'] == order['id']
+place(buyer, old, tag, 409)
+assert call('/orders', token=buyer)['total'] == 1
 assert order['deliveryZoneId'] == south and order['address'] == 'Market Street, South'
 admin('/delivery-zones/'+str(south), 'PATCH', dict(isActive=False,name='Changed'))
 assert call('/orders/'+str(order['id']),token=buyer)['address'] == 'Market Street, South'
@@ -143,6 +151,8 @@ call('/orders/'+str(order['id']),token=other,expected=404)
 call('/orders',expected=401)
 assert call('/orders',token=other)=={'items':[], 'total':0, 'page':1, 'limit':10}
 call('/orders?limit=101',token=buyer,expected=422)
+from measure import verify_pagination
+profile = verify_pagination(call, buyer, admin, compose, category['id'])
 summary=call('/orders?page=1&limit=1',token=buyer)['items'][0]
 assert summary['number']==order['reference']==order['number']
 assert summary['trackingUrl']==order['trackingUrl']=='http://127.0.0.1:18511/orders/'+str(order['id'])
@@ -222,6 +232,8 @@ assert call('/products/'+str(pid))['stock']==1 and admin('/analytics')['revenue'
 call('/cart/items/'+str(pid),'PUT',{'quantity':1},buyer)
 second=place(buyer,quote(buyer),secrets.token_hex(10))
 admin('/orders/'+str(second['id'])+'/transitions','POST',{'transition':'cancel','version':second['version']})
+assert call('/me', token=buyer) == profile
+assert 'orders' not in call('/me', 'PATCH', dict(name='Profile test'), buyer)
 history=call('/orders',token=buyer)
 assert history['items'][0]['id']==second['id'] and history['items'][-1]['id']==order['id']
 assert history['total']==len(history['items'])

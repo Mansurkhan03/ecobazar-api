@@ -7,13 +7,14 @@ namespace App\Component\Shop;
 use App\Component\Payment\Providers;
 use App\Component\ProductVariant\Inventory;
 use App\Entity\{Category, Delivery, DeliveryZone, Media, Page, Product, Purchase, Review, StoreSettings};
-use stdClass;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
+use function array_column;
 use function array_map;
-use function array_slice;
+use function array_merge;
 use function array_unique;
 use function count;
 use function filter_var;
@@ -25,11 +26,10 @@ use function mb_strtolower;
 use function min;
 use function preg_match;
 use function property_exists;
-use function str_contains;
 
 final readonly class Administration
 {
-    public function __construct(private Inventory $inventory, private Records $rows, private Catalog $catalog, private Orders $orders, private Providers $providers)
+    public function __construct(private Inventory $inventory, private Records $rows, private Catalog $catalog, private Orders $orders, private Providers $providers, private EntityManagerInterface $em)
     {
     }
 
@@ -47,7 +47,7 @@ final readonly class Administration
         };
     }
 
-    public function view(object $row, Request $request): object
+    public function view(object $row, Request $request, ?array $variants = null): object
     {
         if ($row instanceof Purchase) {
             return $this->orders->view($row);
@@ -57,7 +57,7 @@ final readonly class Administration
         $view->canDelete = !($row instanceof Product || $row instanceof DeliveryZone || $row instanceof StoreSettings);
 
         if ($row instanceof Product) {
-            $view->variants = $this->inventory->listVariants($row->id);
+            $view->variants = $variants ?? $this->inventory->listVariants($row->id);
             $view->images = array_map(fn ($id) => $this->catalog->image($id, $request), $row->imageIds);
         }
 
@@ -78,33 +78,67 @@ final readonly class Administration
 
     public function list(string $resource, Request $request): object
     {
-        $items = [];
+        $query = $this->em->createQueryBuilder()->from($this->type($resource), 'r');
         $q = mb_strtolower($request->query->getString('q'));
-        $filter = $request->query->getString('status');
 
-        foreach ($this->rows->list($this->type($resource)) as $row) {
-            $view = $this->view($row, $request);
-            $name = $view->name ?? $view->reference ?? $view->productName ?? $view->title ?? '';
-            $status = match ($resource) {
-                'products' => $row->published ? 'published' : 'unpublished',
-                'content' => $row->published ? 'published' : 'draft',
-                'categories' => $row->visible ? 'visible' : 'hidden',
-                'delivery-zones' => $row->isActive ? 'active' : 'inactive',
-                'delivery' => $row->enabled ? 'enabled' : 'disabled',
-                default => $row->status,
+        if ($q !== '') {
+            $field = match ($resource) {
+                'orders' => 'r.reference',
+                'content' => 'r.title',
+                'reviews' => 'product.name',
+                default => 'r.name',
             };
 
-            if (str_contains(mb_strtolower($name), $q) && ($filter === '' || $status === $filter)) {
-                $items[] = $view;
+            if ($resource === 'reviews') {
+                $query->innerJoin(Product::class, 'product', 'WITH', 'product.id = r.productId');
             }
+            // LOCATE treats user-supplied % and _ as literal characters.
+            $query->andWhere("LOCATE(:needle, LOWER($field)) > 0")->setParameter('needle', $q);
+        }
+
+        $filter = $request->query->getString('status');
+
+        if ($filter !== '') {
+            [$column, $yes, $no] = match ($resource) {
+                'products' => ['published', 'published', 'unpublished'],
+                'content' => ['published', 'published', 'draft'],
+                'categories' => ['visible', 'visible', 'hidden'],
+                'delivery-zones' => ['isActive', 'active', 'inactive'],
+                'delivery' => ['enabled', 'enabled', 'disabled'],
+                default => ['status', null, null],
+            };
+
+            if ($yes !== null && $filter !== $yes && $filter !== $no) {
+                return (object) ['items' => [], 'total' => 0];
+            }
+            $query->andWhere("r.$column = :status")->setParameter('status', $yes === null ? $filter : $filter === $yes);
         }
 
         $page = max(1, $request->query->getInt('page', 1));
         $limit = min(100, max(1, $request->query->getInt('limit', 20)));
-        $result = new stdClass();
-        $result->items = array_slice($items, ($page - 1) * $limit, $limit);
-        $result->total = count($items);
-        return $result;
+        $total = (int) $query->select('COUNT(r.id)')->getQuery()->getSingleScalarResult();
+
+        if ($page - 1 >= $total / $limit) {
+            return (object) ['items' => [], 'total' => $total];
+        }
+        $rows = $query->select('r')->orderBy('r.id', 'ASC')
+            ->setFirstResult(($page - 1) * $limit)->setMaxResults($limit)->getQuery()->getResult();
+
+        // Warm Doctrine's identity map for the references used by view().
+        $variants = [];
+
+        if ($resource === 'products') {
+            $variants = $this->inventory->variantsByProduct(array_column($rows, 'id'));
+            $ids = array_merge(...array_column($rows, 'imageIds'));
+
+            if ($ids !== []) {
+                $this->em->getRepository(Media::class)->findBy(['id' => array_unique($ids)]);
+            }
+        } elseif ($resource === 'reviews') {
+            $this->em->getRepository(Product::class)->findBy(['id' => array_column($rows, 'productId')]);
+        }
+        $items = array_map(fn ($row) => $this->view($row, $request, $variants[$row->id] ?? []), $rows);
+        return (object) ['items' => $items, 'total' => $total];
     }
 
     public function write(string $resource, Request $request, ?int $id): object
@@ -118,6 +152,7 @@ final readonly class Administration
             'settings' => ['storeName','contactEmail','contactPhone','storeAddress','paymentMethods','currency'],
             default => throw new NotFoundHttpException(),
         };
+
         if ($resource === 'delivery') {
             $input = Input::read($request, 'serviceArea', ...$fields);
 

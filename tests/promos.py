@@ -41,6 +41,10 @@ def verify_promos(call, admin, owner, buyer, other, pid, delivery):
     admin(item,'PATCH',dict(discountValue=1250))
     stale=preview()
     assert stale['total']==24750
+    admin(item, 'PATCH', dict(expiresAt=now-5))
+    assert submit(buyer, stale, token_hex(12), 422)['code'] == 'promo_expired'
+    assert admin(item)['usedCount'] == 0
+    admin(item, 'PATCH', dict(expiresAt=None))
     admin(item,'DELETE',expected=204)
     assert submit(buyer,stale,token_hex(12),422)['code']=='promo_inactive'
     admin(item,'PATCH',dict(isActive=True, discountType='percentage',discountValue=10,perCustomerLimit=1))

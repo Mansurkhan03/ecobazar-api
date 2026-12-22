@@ -68,6 +68,15 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
             }
         }
 
+        if ($method === 'get' && in_array($path, ['/admin/products', '/admin/categories', '/admin/orders', '/admin/reviews', '/admin/delivery', '/admin/delivery-zones', '/admin/content'], true)) {
+            $parameters[] = new Parameter('page', 'query', schema: ['type' => 'integer', 'minimum' => 1, 'default' => 1]);
+            $parameters[] = new Parameter('limit', 'query', schema: ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20]);
+
+            foreach (['q', 'status'] as $key) {
+                $parameters[] = new Parameter($key, 'query', schema: ['type' => 'string']);
+            }
+        }
+
         if ($path === '/admin/analytics') {
             foreach (['from', 'to'] as $key) {
                 $parameters[] = new Parameter($key, 'query', schema: ['type' => 'string', 'format' => 'date']);
@@ -93,6 +102,7 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
         $operation = new Operation(
             tags: $webhook ? ['Payme'] : [str_starts_with($path, '/admin/') ? 'Administration' : 'Storefront'],
             summary: $webhook ? 'Merchant JSON-RPC with HTTP Basic authentication (Paycom)' : strtoupper($method) . ' ' . $path,
+            description: $path === '/me' ? 'Profile with addresses, roles and capabilities. Use GET /orders for paginated order history.' : null,
             parameters: $parameters,
             requestBody: $fields === [] ? null : $this->describeBody($fields),
         );

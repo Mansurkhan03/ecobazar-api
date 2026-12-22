@@ -40,14 +40,25 @@ final readonly class Inventory
 
     public function listVariants(int $productId, bool $activeOnly = false): array
     {
+        return $this->variantsByProduct([$productId], $activeOnly)[$productId] ?? [];
+    }
+
+    public function variantsByProduct(array $ids, bool $activeOnly = false): array
+    {
         $query = $this->em->createQueryBuilder()->select('v')->from(ProductVariant::class, 'v')
-            ->where('v.productId = :id')->setParameter('id', $productId);
+            ->where('v.productId IN (:ids)')->setParameter('ids', $ids);
 
         if ($activeOnly) {
             $query->andWhere('v.isActive = true');
         }
 
-        return $query->orderBy('v.isDefault', 'DESC')->addOrderBy('v.sortOrder')->addOrderBy('v.id')->getQuery()->getResult();
+        $variants = $query->orderBy('v.isDefault', 'DESC')->addOrderBy('v.sortOrder')->addOrderBy('v.id')->getQuery()->getResult();
+        $grouped = [];
+
+        foreach ($variants as $variant) {
+            $grouped[$variant->productId][] = $variant;
+        }
+        return $grouped;
     }
 
     public function resolve(int $productId, ?int $id = null): ProductVariant
