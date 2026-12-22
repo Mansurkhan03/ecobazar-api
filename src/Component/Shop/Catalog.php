@@ -76,8 +76,23 @@ final readonly class Catalog
         unset($result->imageIds, $result->categoryId);
         $result->variants = $this->inventory->listVariants($product->id, true);
 
-        if (($result->variants[0]->isDefault ?? false) === false) {
-            $result->stock = 0;
+        $offer = $result->variants[0] ?? null;
+
+        foreach ($result->variants as $variant) {
+            if ($variant->stockQuantity > 0) {
+                $offer = $variant;
+                break;
+            }
+        }
+
+        $result->stock = $offer?->stockQuantity ?? 0;
+
+        if ($offer !== null) {
+            $result->variantId = $offer->id;
+            $result->variantLabel = $offer->label;
+            $result->sku = $offer->sku;
+            $result->price = $offer->price;
+            $result->unit = $offer->unit;
         }
 
         $result->category = $this->rows->get(Category::class, $product->categoryId)->name;
@@ -129,9 +144,18 @@ final readonly class Catalog
 
         $result = new stdClass();
         $result->total = (int) $this->database->fetchOne('SELECT COUNT(*)' . $conditions, $parameters);
-        $order = $request->query->getString('sort') === 'price' ? 'p.price, p.id' : 'p.id';
+        $select = 'SELECT p.id';
+        $order = 'p.id';
+
+        if ($request->query->getString('sort') === 'price') {
+            $select .= ', (SELECT v.price FROM shop_product_variant v
+                WHERE v.product_id = p.id AND v.is_active = 1 AND v.stock_quantity > 0
+                ORDER BY v.is_default DESC, v.sort_order, v.id LIMIT 1) AS offer_price';
+            $order = 'offer_price IS NULL, offer_price, p.id';
+        }
+
         $page = min(1000000000, max(1, $request->query->getInt('page', 1)));
-        $sql = 'SELECT p.id' . $conditions . ' ORDER BY ' . $order . ' LIMIT 12 OFFSET ' . (($page - 1) * 12);
+        $sql = $select . $conditions . ' ORDER BY ' . $order . ' LIMIT 12 OFFSET ' . (($page - 1) * 12);
         $result->items = [];
 
         foreach ($this->database->fetchFirstColumn($sql, $parameters) as $id) {

@@ -47,3 +47,27 @@ def verify_inventory(call, admin, buyer, pid, quote, place):
     assert history[0]['createdBy'] and history[0]['note']=='stocktake'
     assert admin(ledger+'?sku=APPLE-500G&reason=sale')['items'][0]['referenceId']==order['id']
     print('Verified SKU uniqueness, variant cart, snapshots, low stock and ledger balances.')
+
+
+def verify_catalog_offers(call, admin, category):
+    def create(name, price, stock):
+        return admin('/products', 'POST', dict(name='OfferProbe ' + name, categoryId=category,
+                     description='Price check', currency='UZS', price=price, stock=stock,
+                     unit='kg', published=True), 201)['id']
+
+    pid = create('Packs', 100, 0)
+    variants = f'/products/{pid}/variants'
+    for sku, price, active in [('OLD', 120, False), ('BOX', 500, True), ('BAG', 300, True)]:
+        admin(variants, 'POST', dict(sku='PROBE-' + sku, label=sku, price=price,
+              stockQuantity=2, isActive=active, sortOrder=0 if not active else 1), 201)
+    sold = create('Sold', 50, 0)
+    others = [create(str(i), 400, 1) for i in range(12)]
+    path = '/products?q=OfferProbe&sort=price&page='
+    first, second = [call(path + str(page)) for page in (1, 2)]
+    assert first['total'] == second['total'] == 14
+    assert [p['id'] for p in first['items']] == others
+    assert [p['id'] for p in second['items']] == [pid, sold]
+    for item in (second['items'][0], call(f'/products/{pid}')):
+        assert (item['price'], item['stock'], item['sku']) == (500, 2, 'PROBE-BOX'), item
+        assert item['variantId'] == item['variants'][1]['id']
+    print('Verified public variant price, stable pagination and sold-out ordering.')

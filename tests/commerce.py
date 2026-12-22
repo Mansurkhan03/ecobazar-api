@@ -227,7 +227,7 @@ assert not {o['id'] for o in call('/orders',token=other)['items']}.intersection(
 print('Verified order history, customer isolation, placement and shipment emails.')
 verify_payme(call, admin, buyer, pid, delivery, place, check_notifications, owner)
 verify_returns(call, admin, owner, buyer, other, order, pid, mailbox)
-from inventory import verify_inventory
+from inventory import verify_inventory, verify_catalog_offers
 verify_inventory(call, admin, buyer, pid, quote, place)
 from promos import verify_promos
 verify_promos(call, admin, owner, buyer, other, pid, delivery)
@@ -268,3 +268,10 @@ print('Verified competing checkouts, cancellation, SMTP recovery and single-use 
 
 from analytics import verify_analytics
 verify_analytics(call, admin, customer('report'+tag), category['id'], delivery['id'], compose)
+verify_catalog_offers(call, admin, category['id'])
+
+request = urllib.request.Request(root + '/products', headers={'Origin': 'http://127.0.0.1:5185'})
+with urllib.request.urlopen(request, timeout=20) as response:
+    exposed = response.headers.get('Access-Control-Expose-Headers', '')
+    assert 'retry-after' in [name.strip().lower() for name in exposed.split(',')], exposed
+print('Verified Retry-After visibility for the storefront origin.')
