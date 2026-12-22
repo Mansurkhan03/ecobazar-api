@@ -113,6 +113,7 @@ async function verifyGuestCart(browser, site) {
   const cart = page.getByRole('link', {name:'Cart (6)'})
   await expect(cart).toBeVisible()
   await cart.click()
+  await expect(page).toHaveURL(site + '/cart')
   await page.reload()
   await expect(page.getByRole('spinbutton', {name:'Quantity'})).toHaveValue('6')
   const saved = await page.request.get(api + '/cart')
