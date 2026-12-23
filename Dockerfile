@@ -20,7 +20,8 @@ RUN cp .env.example .env \
     && mkdir -p var public/uploads \
     && chown -R www-data:www-data var public/uploads \
     && mv docker/render/ports.conf /etc/apache2/ports.conf \
-    && mv docker/render/site.conf /etc/apache2/sites-available/000-default.conf
+    && mv docker/render/site.conf /etc/apache2/sites-available/000-default.conf \
+    && apache2ctl configtest
 
 EXPOSE 10000
 ENTRYPOINT ["docker-php-entrypoint", "sh", "/var/www/html/docker/render/start.sh"]

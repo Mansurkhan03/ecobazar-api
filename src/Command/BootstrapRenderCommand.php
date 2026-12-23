@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Component\ProductVariant\Inventory;
 use App\Component\Shop\Accounts;
 use App\Component\Shop\Catalog;
 use App\Component\Shop\Records;
@@ -32,6 +33,7 @@ final class BootstrapRenderCommand extends Command
         private readonly UserPasswordHasherInterface $hasher,
         private readonly Records $rows,
         private readonly Catalog $catalog,
+        private readonly Inventory $inventory,
     ) {
         parent::__construct();
     }
@@ -102,6 +104,7 @@ final class BootstrapRenderCommand extends Command
             $product->unit = 'kg';
             $product->published = true;
             $this->rows->save($product);
+            $this->inventory->seedDefault($product);
         }
     }
 }

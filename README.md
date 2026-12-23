@@ -33,6 +33,12 @@ Use the pinned Composer lock on deployments. Do not run the template's ask:insta
 
 ## Deploy to Render with Aiven MySQL
 
+To check the production entrypoint locally, run `docker build -t ecobazar-render:test .`,
+`docker pull mariadb:11.7.2` and `sh tests/render.sh ecobazar-render:test`.
+The test starts an isolated MariaDB instance and checks admin login, the JWT,
+both sample products and the guest cart before and after restarting Apache's
+container. It removes the test containers and volumes on exit.
+
 Create a Render Docker Web Service from this repository. Use the root `Dockerfile` and set the health check path to `/api/health`. The container runs Doctrine migrations before Apache binds to `PORT` (default `10000`). Use a MySQL user with migration privileges.
 
 - Add Aiven's project CA certificate to Render Secret Files as `aiven-ca.pem` and set `MYSQL_SSL_CA=/etc/secrets/aiven-ca.pem`. Doctrine uses this CA to verify the MySQL server certificate.

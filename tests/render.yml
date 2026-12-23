@@ -1,0 +1,25 @@
+services:
+  db:
+    image: mariadb:11.7.2
+    environment:
+      MARIADB_DATABASE: shop
+      MARIADB_USER: shop
+      MARIADB_PASSWORD: ${TEST_SECRET:?}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      retries: 30
+  web:
+    image: ${RENDER_TEST_IMAGE:?}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql://shop:${TEST_SECRET}@db:3306/shop
+      APP_SECRET: ${TEST_SECRET}
+      JWT_PASSPHRASE: ${TEST_SECRET}
+      ECOBAZAR_BOOTSTRAP_ADMIN_EMAIL: owner@example.test
+      ECOBAZAR_BOOTSTRAP_ADMIN_PASSWORD: ${TEST_SECRET}
+    ports:
+      - "127.0.0.1::10000"

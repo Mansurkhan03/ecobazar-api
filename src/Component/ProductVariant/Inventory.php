@@ -138,7 +138,22 @@ final readonly class Inventory
         return $sku;
     }
 
+    public function seedDefault(Product $product): void
+    {
+        $this->saveVariant($product, (object) [
+            'sku' => $this->generateSku($product->id),
+            'label' => $product->unit,
+            'price' => $product->price,
+            'unit' => $product->unit,
+        ], null, true, null);
+    }
+
     public function write(Product $product, object $data, ?ProductVariant $existing = null, bool $primary = false): ProductVariant
+    {
+        return $this->saveVariant($product, $data, $existing, $primary, $this->actor->getUser()->getId());
+    }
+
+    private function saveVariant(Product $product, object $data, ?ProductVariant $existing, bool $primary, ?int $actorId): ProductVariant
     {
         if ($existing !== null && property_exists($data, 'stockQuantity')) {
             Input::reject('stockQuantity');
@@ -178,7 +193,7 @@ final readonly class Inventory
 
         if ($existing === null) {
             $opening = $primary ? $product->stock : Input::number($data->stockQuantity ?? 0, 'stockQuantity');
-            $this->move($v, $opening, 'initial_stock', 'product', $product->id, $this->actor->getUser()->getId());
+            $this->move($v, $opening, 'initial_stock', 'product', $product->id, $actorId);
         }
 
         return $v;
