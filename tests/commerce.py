@@ -27,6 +27,8 @@ assert compose[-1].startswith('ecobazar-test')
 subprocess.run(compose + ['exec', '-T', '-u', 'www-data', 'php', 'bin/console',
                           'shop:create-admin', admin_email], input=password+'\n', text=True,
                stdout=subprocess.DEVNULL, check=True)
+contracts = [] if os.environ.get('SHOP_TEST_CONTRACTS') == '1' else None
+
 def call(path, method='GET', data=None, token=None, expected=200, extra=None, client=None):
     headers = {'Accept': 'application/json', 'Content-Type': 'application/json', **(extra or {})}
     if token:
@@ -40,7 +42,11 @@ def call(path, method='GET', data=None, token=None, expected=200, extra=None, cl
     raw = result.read()
     statuses = expected if isinstance(expected, tuple) else (expected,)
     assert result.status in statuses, (method, path, result.status, raw[:240])
-    return json.loads(raw) if raw and raw != b'null' else None
+    body = json.loads(raw) if raw and raw != b'null' else None
+    if contracts is not None and path.startswith(('/checkout/quote', '/orders', '/products', '/admin/')):
+        route = re.sub(r'/[0-9]+(?=/|$)', '/{id}', urlparse(path).path)
+        contracts.append([route, method.lower(), result.status, body])
+    return body
 def login(email, client=None):
     return call('/auth/login', 'POST', {'email':email,'password':password},client=client)['token']
 def customer(tag,client=None):
@@ -303,3 +309,9 @@ with urllib.request.urlopen(request, timeout=20) as response:
     assert 'retry-after' in [name.strip().lower() for name in exposed.split(',')], exposed
 print('Verified Retry-After visibility for the storefront origin.')
 verify_catalog_queries(call, compose)
+
+if contracts is not None:
+    document = subprocess.check_output(compose + ['exec', '-T', '-u', 'www-data', 'php',
+        'bin/console', 'api:openapi:export', '--no-ansi'], text=True)
+    subprocess.run(['node', 'tools/openapi/validate.mjs'], check=True, text=True,
+                   input=json.dumps([json.loads(document), contracts]))

@@ -6,6 +6,8 @@
 /settings: {get: []}
 /delivery-zones: {get: []}
 /categories: {get: []}
+/products: {get: []}
+'/products/{id}': {get: []}
 /me: {get: [], patch: [name]}
 /me/addresses: {post: [address, deliveryZoneId]}
 '/me/addresses/{id}': {put: [address, deliveryZoneId], delete: []}

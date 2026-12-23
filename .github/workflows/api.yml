@@ -11,4 +11,8 @@ jobs:
       - run: bin/compose exec -T -u www-data php bin/console lint:container
       - run: bin/compose exec -T php vendor/bin/php-cs-fixer check
       - run: bin/test-migration
-      - run: bin/test-commerce
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix tools/openapi --ignore-scripts --no-audit --no-fund
+      - run: SHOP_TEST_CONTRACTS=1 bin/test-commerce

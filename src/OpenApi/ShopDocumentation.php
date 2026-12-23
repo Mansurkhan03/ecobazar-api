@@ -33,12 +33,19 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
         $document = ($this->inner)($context);
         $routes = Yaml::parseFile(__DIR__ . '/../../docs/operations.yml');
 
+        $contracts = Yaml::parseFile(__DIR__ . '/../../docs/responses.yml');
+        $schemas = $document->getComponents()->getSchemas();
+
+        foreach ($contracts['components']['schemas'] as $name => $schema) {
+            $schemas[$name] = new ArrayObject($schema);
+        }
+
         foreach ($routes as $path => $methods) {
             $item = new PathItem();
 
             foreach ($methods as $method => $fields) {
                 $setter = 'with' . ucfirst($method);
-                $item = $item->$setter($this->describe($path, $method, $fields));
+                $item = $item->$setter($this->describe($path, $method, $fields, $contracts['paths'][$path][$method]['responses'] ?? []));
             }
 
             $document->getPaths()->addPath('/api' . $path, $item);
@@ -47,7 +54,7 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
         return $document;
     }
 
-    private function describe(string $path, string $method, array $fields): Operation
+    private function describe(string $path, string $method, array $fields, array $responses): Operation
     {
         $parameters = [];
         preg_match_all('/\{(\w+)\}/', $path, $matches);
@@ -106,6 +113,14 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
             parameters: $parameters,
             requestBody: $fields === [] ? null : $this->describeBody($fields),
         );
+
+        if ($responses !== []) {
+            foreach ($responses as $status => $response) {
+                $operation->addResponse(new Response(description: $response['description'], content: new ArrayObject($response['content'])), $status);
+            }
+
+            return $operation;
+        }
 
         return $operation->addResponse(new Response(description: $webhook ? 'JSON-RPC result or error. See docs/payment_transaction.md.' : 'See the storefront and Admin contracts for response fields and status codes.'));
     }

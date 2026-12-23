@@ -1,0 +1,791 @@
+openapi: 3.1.0
+info: {title: Ecobazar response contracts, version: '1.0.0'}
+paths:
+  "/checkout/quote":
+    post:
+      responses:
+        "200": {"description": "Quote", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Quote"}}}}
+        "422": &requestError {"description": "Request error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiError"}}}}
+        "409": *requestError
+        "404": *requestError
+  "/orders":
+    get:
+      responses:
+        "200": {"description": "OrderPage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OrderPage"}}}}
+        "422": *requestError
+        "409": *requestError
+        "404": *requestError
+    post:
+      responses:
+        "200": {"description": "OrderReceipt", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OrderReceipt"}}}}
+        "422": *requestError
+        "409": {"description": "Request error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OrderConflict"}}}}
+        "404": *requestError
+  "/orders/{id}":
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+    get:
+      responses:
+        "200": {"description": "OrderDetail", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OrderDetail"}}}}
+        "422": *requestError
+        "409": *requestError
+        "404": *requestError
+  "/products":
+    get:
+      responses:
+        "200": {"description": "CatalogPage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CatalogPage"}}}}
+        "422": *requestError
+        "409": *requestError
+        "404": *requestError
+  "/products/{id}":
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+    get:
+      responses:
+        "200": {"description": "Product", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Product"}}}}
+        "422": *requestError
+        "409": *requestError
+        "404": *requestError
+  "/admin/orders":
+    get:
+      responses:
+        "200": {"description": "AdminOrderPage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminOrderPage"}}}}
+        "422": *requestError
+        "409": *requestError
+        "404": *requestError
+  "/admin/orders/{id}":
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+    get:
+      responses:
+        "200": {"description": "AdminOrderDetail", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminOrderDetail"}}}}
+        "422": *requestError
+        "409": *requestError
+        "404": *requestError
+  "/admin/orders/{id}/transitions":
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+    post:
+      responses:
+        "200": {"description": "OrderReceipt", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OrderReceipt"}}}}
+        "422": *requestError
+        "409": *requestError
+        "404": *requestError
+  "/admin/products":
+    get:
+      responses:
+        "200": {"description": "AdminProductPage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminProductPage"}}}}
+        "422": *requestError
+        "409": *requestError
+        "404": *requestError
+    post:
+      responses:
+        "201": {"description": "AdminProduct", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminProduct"}}}}
+        "422": *requestError
+        "409": *requestError
+        "404": *requestError
+  "/admin/products/{id}":
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+    get:
+      responses:
+        "200": {"description": "AdminProduct", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminProduct"}}}}
+        "422": *requestError
+        "409": *requestError
+        "404": *requestError
+    patch:
+      responses:
+        "200": {"description": "AdminProduct", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminProduct"}}}}
+        "422": *requestError
+        "409": *requestError
+        "404": *requestError
+  "/admin/products/{id}/variants":
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+    get:
+      responses:
+        "200": {"description": "[Variant", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Variant"}}}}}
+        "422": *requestError
+        "409": *requestError
+        "404": *requestError
+    post:
+      responses:
+        "201": {"description": "Variant", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Variant"}}}}
+        "422": *requestError
+        "409": *requestError
+        "404": *requestError
+  "/admin/variants/{id}":
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+    patch:
+      responses:
+        "200": {"description": "Variant", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Variant"}}}}
+        "422": *requestError
+        "409": *requestError
+        "404": *requestError
+  "/admin/variants/{id}/adjust-stock":
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+    post:
+      responses:
+        "200": {"description": "StockAdjustment", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StockAdjustment"}}}}
+        "422": *requestError
+        "409": *requestError
+        "404": *requestError
+  "/admin/returns":
+    get:
+      responses:
+        "200": {"description": "ReturnPage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReturnPage"}}}}
+        "422": *requestError
+        "409": *requestError
+        "404": *requestError
+  "/admin/category-options":
+    get:
+      responses:
+        "200": {"description": "[Category", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Category"}}}}}
+        "422": *requestError
+        "409": *requestError
+        "404": *requestError
+  "/admin/media":
+    post:
+      responses:
+        "201": {"description": "Media", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Media"}}}}
+        "422": *requestError
+        "409": *requestError
+        "404": *requestError
+  /admin/categories:
+    get:
+      responses:
+        "200": {"description": "AdminCategoryPage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminCategoryPage"}}}}
+        "422": *requestError
+  /admin/delivery:
+    get:
+      responses:
+        "200": {"description": "DeliveryPage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DeliveryPage"}}}}
+        "422": *requestError
+  /admin/delivery-zones:
+    get:
+      responses:
+        "200": {"description": "DeliveryZonePage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DeliveryZonePage"}}}}
+        "422": *requestError
+  /admin/reviews:
+    get:
+      responses:
+        "200": {"description": "AdminReviewPage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminReviewPage"}}}}
+        "422": *requestError
+  /admin/content:
+    get:
+      responses:
+        "200": {"description": "ContentPage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ContentPage"}}}}
+        "422": *requestError
+  /admin/promo-codes:
+    get:
+      responses:
+        "200": {"description": "PromoCodePage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PromoCodePage"}}}}
+        "422": *requestError
+  /admin/inventory/low-stock:
+    get:
+      responses:
+        "200": {"description": "LowStockPage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LowStockPage"}}}}
+        "422": *requestError
+  /admin/inventory/movements:
+    get:
+      responses:
+        "200": {"description": "InventoryMovementPage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/InventoryMovementPage"}}}}
+        "422": *requestError
+  /admin/staff:
+    get:
+      responses:
+        "200": {"description": "StaffPage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StaffPage"}}}}
+        "422": *requestError
+  /admin/customers:
+    get:
+      responses:
+        "200": {"description": "CustomerPage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CustomerPage"}}}}
+        "422": *requestError
+  /admin/audit-logs:
+    get:
+      responses:
+        "200": {"description": "AuditEntryPage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AuditEntryPage"}}}}
+        "422": *requestError
+components:
+  schemas:
+    Violation:
+      type: object
+      required: ["propertyPath", "message"]
+      properties:
+        propertyPath: {"type": "string"}
+        message: {"type": "string"}
+    ApiError:
+      type: object
+      required: ["detail"]
+      properties:
+        detail: {"type": "string"}
+        code: {"type": "string"}
+        message: {"type": "string"}
+        violations: {"type": "array", "items": {"$ref": "#/components/schemas/Violation"}}
+    QuoteRevision:
+      type: object
+      required: ["code", "message", "detail", "quote"]
+      properties:
+        code: {"type": "string"}
+        message: {"type": "string"}
+        detail: {"type": "string"}
+        quote: {"$ref": "#/components/schemas/Quote"}
+    OrderConflict:
+      anyOf: [{"$ref": "#/components/schemas/ApiError"}, {"$ref": "#/components/schemas/QuoteRevision"}]
+    DeliveryOption:
+      type: object
+      required: ["id", "name"]
+      properties:
+        id: {"type": "integer"}
+        name: {"type": "string"}
+    PaymentOption:
+      type: object
+      required: ["id", "name"]
+      properties:
+        id: {"type": "string"}
+        name: {"type": "string"}
+    AmountLine:
+      type: object
+      required: ["label", "amount"]
+      properties:
+        label: {"type": "string"}
+        amount: {"type": "integer"}
+    PurchaseLine:
+      type: object
+      required: ["id", "productId", "title", "name", "orderItem", "variantId", "sku", "variantLabel", "quantity", "unitPrice", "price", "lineTotal", "amount"]
+      properties:
+        id: {"type": "integer"}
+        productId: {"type": "integer"}
+        title: {"type": "string"}
+        name: {"type": "string"}
+        orderItem: {"type": "integer"}
+        variantId: {"type": "integer"}
+        sku: {"type": "string"}
+        variantLabel: {"type": "string"}
+        quantity: {"type": "integer"}
+        unitPrice: {"type": "integer"}
+        price: {"type": "integer"}
+        lineTotal: {"type": "integer"}
+        amount: {"type": "integer"}
+    QuoteItem:
+      allOf:
+        - {"$ref": "#/components/schemas/PurchaseLine"}
+        - type: object
+          required: []
+          properties:
+            imageUrl: {"type": "string"}
+    OrderItem:
+      allOf:
+        - {"$ref": "#/components/schemas/PurchaseLine"}
+        - type: object
+          required: ["returnableQuantity"]
+          properties:
+            returnableQuantity: {"type": "integer"}
+    Quote:
+      type: object
+      required: ["id", "deliveryZoneId", "deliveryZoneName", "currency", "deliveries", "payments", "delivery", "payment", "deliveryMethod", "deliveryFee", "shippingFee", "items", "lines", "total", "subtotal", "subtotalBeforeDiscount", "promoCode", "discountAmount"]
+      properties:
+        id: {"type": ["integer", "null"]}
+        deliveryZoneId: {"type": ["integer", "null"]}
+        deliveryZoneName: {"type": ["string", "null"]}
+        currency: {"type": "string"}
+        deliveries: {"type": "array", "items": {"$ref": "#/components/schemas/DeliveryOption"}}
+        payments: {"type": "array", "items": {"$ref": "#/components/schemas/PaymentOption"}}
+        delivery: {"oneOf": [{"type": "integer"}, {"type": "string", "enum": [""]}]}
+        payment: {"type": "string"}
+        deliveryMethod: {"type": "string"}
+        deliveryFee: {"type": "integer"}
+        shippingFee: {"type": "integer"}
+        items: {"type": "array", "items": {"$ref": "#/components/schemas/QuoteItem"}}
+        lines: {"type": "array", "items": {"$ref": "#/components/schemas/AmountLine"}}
+        total: {"type": "integer"}
+        subtotal: {"type": "integer"}
+        subtotalBeforeDiscount: {"type": "integer"}
+        promoCode: {"type": ["string", "null"]}
+        discountAmount: {"type": "integer"}
+    OrderBase:
+      type: object
+      required: ["id", "number", "status", "payment", "paymentStatus", "total", "currency", "promoCode", "discountAmount", "subtotalBeforeDiscount", "trackingUrl", "orderUrl", "carrier", "trackingNumber", "shippedAt"]
+      properties:
+        id: {"type": "integer"}
+        number: {"type": "string"}
+        status: {"type": "string"}
+        payment: {"type": "string"}
+        paymentStatus: {"type": "string"}
+        total: {"type": "integer"}
+        currency: {"type": "string"}
+        promoCode: {"type": ["string", "null"]}
+        discountAmount: {"type": "integer"}
+        subtotalBeforeDiscount: {"type": "integer"}
+        trackingUrl: {"type": "string"}
+        orderUrl: {"type": "string"}
+        carrier: {"type": ["string", "null"]}
+        trackingNumber: {"type": ["string", "null"]}
+        shippedAt: {"type": ["integer", "null"]}
+    OrderLine:
+      type: object
+      required: ["name", "quantity", "variantLabel"]
+      properties:
+        name: {"type": "string"}
+        quantity: {"type": "integer"}
+        variantLabel: {"type": ["string", "null"]}
+    OrderSummary:
+      allOf:
+        - {"$ref": "#/components/schemas/OrderBase"}
+        - type: object
+          required: ["createdAt", "itemsCount", "items"]
+          properties:
+            createdAt: {"type": "string"}
+            itemsCount: {"type": "integer"}
+            items: {"type": "array", "items": {"$ref": "#/components/schemas/OrderLine"}}
+    OrderFields:
+      allOf:
+        - {"$ref": "#/components/schemas/OrderBase"}
+        - type: object
+          required: ["reference", "customerName", "customerEmail", "version", "address", "deliveryZoneId", "deliveryFee", "deliveryMethod", "placed", "collected", "allowedTransitions"]
+          properties:
+            reference: {"type": "string"}
+            customerName: {"type": "string"}
+            customerEmail: {"type": "string"}
+            version: {"type": "integer"}
+            address: {"type": "string"}
+            deliveryZoneId: {"type": ["integer", "null"]}
+            deliveryFee: {"type": "integer"}
+            deliveryMethod: {"type": "string"}
+            placed: {"type": "integer"}
+            collected: {"type": "integer"}
+            allowedTransitions: {"type": "array", "items": {"type": "string"}}
+            paymentUrl: {"type": ["string", "null"]}
+            paymentTestMode: {"type": "boolean"}
+    OrderReceipt:
+      allOf:
+        - {"$ref": "#/components/schemas/OrderFields"}
+        - type: object
+          required: ["items"]
+          properties:
+            items: {"type": "array", "items": {"$ref": "#/components/schemas/PurchaseLine"}}
+    ReturnLine:
+      type: object
+      required: ["orderItem", "productId", "variantId", "variantLabel", "sku", "name", "quantity", "reason", "conditionStatus", "restockedAt"]
+      properties:
+        orderItem: {"type": "integer"}
+        productId: {"type": "integer"}
+        variantId: {"type": ["integer", "null"]}
+        variantLabel: {"type": ["string", "null"]}
+        sku: {"type": ["string", "null"]}
+        name: {"type": "string"}
+        quantity: {"type": "integer"}
+        reason: {"type": "string"}
+        conditionStatus: {"type": "string"}
+        restockedAt: {"type": ["integer", "null"]}
+    ReturnRequest:
+      type: object
+      required: ["id", "status", "customerNotes", "requestedAt", "approvedAt", "rejectedAt", "receivedAt", "completedAt", "orderId", "number", "items"]
+      properties:
+        id: {"type": "integer"}
+        status: {"type": "string"}
+        customerNotes: {"type": ["string", "null"]}
+        requestedAt: {"type": "integer"}
+        approvedAt: {"type": ["integer", "null"]}
+        rejectedAt: {"type": ["integer", "null"]}
+        receivedAt: {"type": ["integer", "null"]}
+        completedAt: {"type": ["integer", "null"]}
+        orderId: {"type": "integer"}
+        number: {"type": "string"}
+        items: {"type": "array", "items": {"$ref": "#/components/schemas/ReturnLine"}}
+    AdminReturn:
+      allOf:
+        - {"$ref": "#/components/schemas/ReturnRequest"}
+        - type: object
+          required: ["inspectionNotes"]
+          properties:
+            inspectionNotes: {"type": ["string", "null"]}
+    Refund:
+      type: object
+      required: ["id", "amount", "currency", "provider", "status", "reason", "createdAt", "completedAt", "returnId"]
+      properties:
+        id: {"type": "integer"}
+        amount: {"type": "integer"}
+        currency: {"type": "string"}
+        provider: {"type": "string"}
+        status: {"type": "string"}
+        reason: {"type": "string"}
+        createdAt: {"type": "integer"}
+        completedAt: {"type": ["integer", "null"]}
+        returnId: {"type": ["integer", "null"]}
+    AdminRefund:
+      allOf:
+        - {"$ref": "#/components/schemas/Refund"}
+        - type: object
+          required: ["createdBy", "providerRefundId", "paymentTransactionId"]
+          properties:
+            createdBy: {"type": "integer"}
+            providerRefundId: {"type": ["string", "null"]}
+            paymentTransactionId: {"type": ["integer", "null"]}
+    Transaction:
+      type: object
+      required: ["id", "provider", "providerTransactionId", "amount", "currency", "state", "providerTimeMs", "createTimeMs", "performTimeMs", "cancelTimeMs", "reason"]
+      properties:
+        id: {"type": "integer"}
+        provider: {"type": "string"}
+        providerTransactionId: {"type": "string"}
+        amount: {"type": "integer"}
+        currency: {"type": "string"}
+        state: {"type": "integer"}
+        providerTimeMs: {"type": "integer"}
+        createTimeMs: {"type": "integer"}
+        performTimeMs: {"type": "integer"}
+        cancelTimeMs: {"type": "integer"}
+        reason: {"type": ["integer", "null"]}
+    OrderDetail:
+      allOf:
+        - {"$ref": "#/components/schemas/OrderFields"}
+        - type: object
+          required: ["items", "returns", "refunds", "paid", "refunded", "pendingRefund", "remainingRefundable"]
+          properties:
+            items: {"type": "array", "items": {"$ref": "#/components/schemas/OrderItem"}}
+            returns: {"type": "array", "items": {"$ref": "#/components/schemas/ReturnRequest"}}
+            refunds: {"type": "array", "items": {"$ref": "#/components/schemas/Refund"}}
+            paid: {"type": "integer"}
+            refunded: {"type": "integer"}
+            pendingRefund: {"type": "integer"}
+            remainingRefundable: {"type": "integer"}
+    AdminOrderDetail:
+      allOf:
+        - {"$ref": "#/components/schemas/OrderFields"}
+        - type: object
+          required: ["items", "returns"]
+          properties:
+            items: {"type": "array", "items": {"$ref": "#/components/schemas/OrderItem"}}
+            returns: {"type": "array", "items": {"$ref": "#/components/schemas/AdminReturn"}}
+            refunds: {"type": "array", "items": {"$ref": "#/components/schemas/AdminRefund"}}
+            paid: {"type": "integer"}
+            refunded: {"type": "integer"}
+            pendingRefund: {"type": "integer"}
+            remainingRefundable: {"type": "integer"}
+            transactions: {"type": "array", "items": {"$ref": "#/components/schemas/Transaction"}}
+    Variant:
+      type: object
+      required: ["id", "productId", "sku", "label", "unit", "price", "stockQuantity", "lowStockThreshold", "isDefault", "isActive", "sortOrder"]
+      properties:
+        id: {"type": "integer"}
+        productId: {"type": "integer"}
+        sku: {"type": "string"}
+        label: {"type": "string"}
+        unit: {"type": "string"}
+        price: {"type": "integer"}
+        stockQuantity: {"type": "integer"}
+        lowStockThreshold: {"type": ["integer", "null"]}
+        isDefault: {"type": "boolean"}
+        isActive: {"type": "boolean"}
+        sortOrder: {"type": "integer"}
+    Movement:
+      type: object
+      required: ["id", "productId", "variantId", "sku", "quantityDelta", "stockBefore", "stockAfter", "reason", "note", "referenceType", "referenceId", "createdBy", "createdAt"]
+      properties:
+        id: {"type": "integer"}
+        productId: {"type": "integer"}
+        variantId: {"type": "integer"}
+        sku: {"type": "string"}
+        quantityDelta: {"type": "integer"}
+        stockBefore: {"type": "integer"}
+        stockAfter: {"type": "integer"}
+        reason: {"type": "string"}
+        note: {"type": ["string", "null"]}
+        referenceType: {"type": "string"}
+        referenceId: {"type": "integer"}
+        createdBy: {"type": ["integer", "null"]}
+        createdAt: {"type": "integer"}
+    StockAdjustment:
+      allOf:
+        - {"$ref": "#/components/schemas/Variant"}
+        - type: object
+          required: ["movement", "stockBefore", "stockAfter"]
+          properties:
+            movement: {"$ref": "#/components/schemas/Movement"}
+            stockBefore: {"type": "integer"}
+            stockAfter: {"type": "integer"}
+    Media:
+      type: object
+      required: ["id", "url"]
+      properties:
+        id: {"type": "integer"}
+        url: {"type": "string"}
+    Category:
+      type: object
+      required: ["id", "name", "visible"]
+      properties:
+        id: {"type": "integer"}
+        name: {"type": "string"}
+        visible: {"type": "boolean"}
+    ReviewSummary:
+      type: object
+      required: ["author", "rating", "comment"]
+      properties:
+        author: {"type": "string"}
+        rating: {"type": "integer"}
+        comment: {"type": "string"}
+    ProductBase:
+      type: object
+      required: ["id", "name", "description", "price", "currency", "stock", "unit", "published", "variants"]
+      properties:
+        id: {"type": "integer"}
+        name: {"type": "string"}
+        description: {"type": "string"}
+        price: {"type": "integer"}
+        currency: {"type": "string"}
+        stock: {"type": "integer"}
+        unit: {"type": "string"}
+        published: {"type": "boolean"}
+        variants: {"type": "array", "items": {"$ref": "#/components/schemas/Variant"}}
+    Product:
+      allOf:
+        - {"$ref": "#/components/schemas/ProductBase"}
+        - type: object
+          required: ["category", "images", "reviews", "rating"]
+          properties:
+            category: {"type": "string"}
+            images: {"type": "array", "items": {"type": "string"}}
+            reviews: {"type": "array", "items": {"$ref": "#/components/schemas/ReviewSummary"}}
+            variantId: {"type": "integer"}
+            variantLabel: {"type": "string"}
+            sku: {"type": "string"}
+            rating: {type: [number, "null"]}
+    AdminProduct:
+      allOf:
+        - {"$ref": "#/components/schemas/ProductBase"}
+        - type: object
+          required: ["categoryId", "images", "imageIds", "canDelete"]
+          properties:
+            categoryId: {"type": "integer"}
+            images: {"type": "array", "items": {"$ref": "#/components/schemas/Media"}}
+            imageIds: {"type": "array", "items": {"type": "integer"}}
+            canDelete: {"type": "boolean"}
+    Page:
+      type: object
+      required: ["total", "items"]
+      properties:
+        total: {"type": "integer"}
+        items: {"type": "array", "items": {"type": "object", "additionalProperties": true}}
+    OrderPage:
+      type: object
+      required: ["total", "items", "page", "limit"]
+      properties:
+        total: {"type": "integer"}
+        items: {"type": "array", "items": {"$ref": "#/components/schemas/OrderSummary"}}
+        page: {"type": "integer"}
+        limit: {"type": "integer"}
+    AdminOrderPage:
+      type: object
+      required: ["total", "items"]
+      properties:
+        total: {"type": "integer"}
+        items: {"type": "array", "items": {"$ref": "#/components/schemas/OrderReceipt"}}
+    AdminProductPage:
+      type: object
+      required: ["total", "items"]
+      properties:
+        total: {"type": "integer"}
+        items: {"type": "array", "items": {"$ref": "#/components/schemas/AdminProduct"}}
+    CatalogPage:
+      type: object
+      required: ["total", "items"]
+      properties:
+        total: {"type": "integer"}
+        items: {"type": "array", "items": {"$ref": "#/components/schemas/Product"}}
+    ReturnPage:
+      type: object
+      required: ["total", "items"]
+      properties:
+        total: {"type": "integer"}
+        items: {"type": "array", "items": {"$ref": "#/components/schemas/AdminReturn"}}
+    AdminCategory:
+      allOf:
+        - {"$ref": "#/components/schemas/Category"}
+        - type: object
+          required: ["canDelete"]
+          properties:
+            canDelete: {"type": "boolean"}
+    Delivery:
+      type: object
+      required: ["id", "name", "fee", "currency", "serviceArea", "enabled", "deliveryZoneId", "canDelete"]
+      properties:
+        id: {"type": "integer"}
+        name: {"type": "string"}
+        fee: {"type": "integer"}
+        currency: {"type": "string"}
+        serviceArea: {"type": "string"}
+        enabled: {"type": "boolean"}
+        deliveryZoneId: {"type": ["integer", "null"]}
+        canDelete: {"type": "boolean"}
+    DeliveryZone:
+      type: object
+      required: ["id", "name", "code", "isActive", "sortOrder", "canDelete"]
+      properties:
+        id: {"type": "integer"}
+        name: {"type": "string"}
+        code: {"type": "string"}
+        isActive: {"type": "boolean"}
+        sortOrder: {"type": "integer"}
+        canDelete: {"type": "boolean"}
+    AdminReview:
+      allOf:
+        - {"$ref": "#/components/schemas/ReviewSummary"}
+        - type: object
+          required: ["id", "owner", "productId", "productName", "status", "canDelete", "allowedDecisions"]
+          properties:
+            id: {"type": "integer"}
+            owner: {"type": "integer"}
+            productId: {"type": "integer"}
+            productName: {"type": "string"}
+            status: {"type": "string"}
+            canDelete: {"type": "boolean"}
+            allowedDecisions: {"type": "array", "items": {"type": "string"}}
+    Content:
+      type: object
+      required: ["id", "slug", "title", "body", "published", "canDelete"]
+      properties:
+        id: {"type": "integer"}
+        slug: {"type": "string"}
+        title: {"type": "string"}
+        body: {"type": "string"}
+        published: {"type": "boolean"}
+        canDelete: {"type": "boolean"}
+    PromoCode:
+      type: object
+      required: ["id", "code", "discountType", "discountValue", "maxDiscountAmount", "minCartTotal", "startsAt", "expiresAt", "usageLimit", "perCustomerLimit", "usedCount", "isActive", "createdAt", "updatedAt", "currency"]
+      properties:
+        id: {"type": "integer"}
+        code: {"type": "string"}
+        discountType: {"type": "string"}
+        discountValue: {"type": "integer"}
+        maxDiscountAmount: {"type": ["integer", "null"]}
+        minCartTotal: {"type": ["integer", "null"]}
+        startsAt: {"type": ["integer", "null"]}
+        expiresAt: {"type": ["integer", "null"]}
+        usageLimit: {"type": ["integer", "null"]}
+        perCustomerLimit: {"type": ["integer", "null"]}
+        usedCount: {"type": "integer"}
+        isActive: {"type": "boolean"}
+        createdAt: {"type": "integer"}
+        updatedAt: {"type": "integer"}
+        currency: {"type": "string"}
+    LowStock:
+      type: object
+      required: ["id", "productId", "productName", "sku", "label", "stockQuantity", "lowStockThreshold"]
+      properties:
+        id: {"type": "integer"}
+        productId: {"type": "integer"}
+        productName: {"type": "string"}
+        sku: {"type": "string"}
+        label: {"type": "string"}
+        stockQuantity: {"type": "integer"}
+        lowStockThreshold: {"type": "integer"}
+    InventoryMovement:
+      allOf:
+        - {"$ref": "#/components/schemas/Movement"}
+        - type: object
+          required: ["productName", "label", "orderId"]
+          properties:
+            productName: {"type": "string"}
+            label: {"type": "string"}
+            orderId: {"type": ["integer", "null"]}
+    Customer:
+      type: object
+      required: ["id", "name", "email"]
+      properties:
+        id: {"type": "integer"}
+        name: {"type": "string"}
+        email: {"type": ["string", "null"]}
+    Staff:
+      allOf:
+        - {"$ref": "#/components/schemas/Customer"}
+        - type: object
+          required: ["roles"]
+          properties:
+            roles: {"type": "array", "items": {"type": "string"}}
+    AuditActor:
+      type: object
+      required: ["id", "email", "roles"]
+      properties:
+        id: {"type": "integer"}
+        email: {"type": "string"}
+        roles: {"type": "array", "items": {"type": "string"}}
+    AuditEntry:
+      type: object
+      required: ["id", "actor", "action", "entityType", "entityId", "changes", "ipAddress", "createdAt"]
+      properties:
+        id: {"type": "integer"}
+        actor: {"$ref": "#/components/schemas/AuditActor"}
+        action: {"type": "string"}
+        entityType: {"type": "string"}
+        entityId: {"type": "integer"}
+        changes: {"type": "object", "additionalProperties": true}
+        ipAddress: {"type": ["string", "null"]}
+        createdAt: {"type": "integer"}
+    AdminCategoryPage:
+      type: object
+      required: ["total", "items"]
+      properties:
+        total: {"type": "integer"}
+        items: {"type": "array", "items": {"$ref": "#/components/schemas/AdminCategory"}}
+    DeliveryPage:
+      type: object
+      required: ["total", "items"]
+      properties:
+        total: {"type": "integer"}
+        items: {"type": "array", "items": {"$ref": "#/components/schemas/Delivery"}}
+    DeliveryZonePage:
+      type: object
+      required: ["total", "items"]
+      properties:
+        total: {"type": "integer"}
+        items: {"type": "array", "items": {"$ref": "#/components/schemas/DeliveryZone"}}
+    AdminReviewPage:
+      type: object
+      required: ["total", "items"]
+      properties:
+        total: {"type": "integer"}
+        items: {"type": "array", "items": {"$ref": "#/components/schemas/AdminReview"}}
+    ContentPage:
+      type: object
+      required: ["total", "items"]
+      properties:
+        total: {"type": "integer"}
+        items: {"type": "array", "items": {"$ref": "#/components/schemas/Content"}}
+    PromoCodePage:
+      type: object
+      required: ["total", "items"]
+      properties:
+        total: {"type": "integer"}
+        items: {"type": "array", "items": {"$ref": "#/components/schemas/PromoCode"}}
+    LowStockPage:
+      type: object
+      required: ["total", "items"]
+      properties:
+        total: {"type": "integer"}
+        items: {"type": "array", "items": {"$ref": "#/components/schemas/LowStock"}}
+    InventoryMovementPage:
+      type: object
+      required: ["total", "items"]
+      properties:
+        total: {"type": "integer"}
+        items: {"type": "array", "items": {"$ref": "#/components/schemas/InventoryMovement"}}
+    StaffPage:
+      type: object
+      required: ["total", "items", "page", "limit"]
+      properties:
+        total: {"type": "integer"}
+        items: {"type": "array", "items": {"$ref": "#/components/schemas/Staff"}}
+        page: {"type": "integer"}
+        limit: {"type": "integer"}
+    CustomerPage:
+      type: object
+      required: ["total", "items", "page", "limit"]
+      properties:
+        total: {"type": "integer"}
+        items: {"type": "array", "items": {"$ref": "#/components/schemas/Customer"}}
+        page: {"type": "integer"}
+        limit: {"type": "integer"}
+    AuditEntryPage:
+      type: object
+      required: ["total", "items", "page", "limit"]
+      properties:
+        total: {"type": "integer"}
+        items: {"type": "array", "items": {"$ref": "#/components/schemas/AuditEntry"}}
+        page: {"type": "integer"}
+        limit: {"type": "integer"}
