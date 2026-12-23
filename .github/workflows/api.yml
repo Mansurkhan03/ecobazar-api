@@ -10,4 +10,5 @@ jobs:
       - run: bin/compose exec -T php composer audit --abandoned=report
       - run: bin/compose exec -T -u www-data php bin/console lint:container
       - run: bin/compose exec -T php vendor/bin/php-cs-fixer check
+      - run: bin/test-migration
       - run: bin/test-commerce

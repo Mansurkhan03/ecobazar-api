@@ -1,0 +1,77 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+export COMPOSE_FILE=docker-compose.yml:tests/compose.yml
+scratch=$(mktemp -d)
+project="ecobazar-migration-$(openssl rand -hex 8)"
+baseline='DoctrineMigrations\Version20261218000300'
+cleanup() {
+    for suffix in source upgrade; do
+        COMPOSE_PROJECT_NAME="$project-$suffix" bin/compose down -v >/dev/null
+    done
+    rm -rf "$scratch"
+}
+trap cleanup EXIT
+
+start() {
+    export COMPOSE_PROJECT_NAME="$project-$1"
+    bin/compose up -d db php
+    bin/compose exec -T php chown www-data:www-data public/uploads
+}
+sql() {
+    bin/compose exec -T db sh -ec 'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb --default-character-set=utf8mb4 -BN -u "$MARIADB_USER" "$MARIADB_DATABASE"'
+}
+migrate() {
+    bin/compose exec -T -u www-data php bin/console doctrine:migrations:migrate --no-interaction "$@"
+}
+snapshot() {
+    sql < tests/migration/snapshot.sql > "$scratch/$1.rows"
+    bin/compose exec -T php sh -ec 'cd public/uploads && sha256sum *.webp' > "$scratch/$1.media"
+    if [ "$1" != original ]; then
+        diff -u "$scratch/original.rows" "$scratch/$1.rows"
+        diff -u "$scratch/original.media" "$scratch/$1.media"
+    fi
+    echo "Verified $1 legacy rows and media. Order count and total: $(head -1 "$scratch/$1.rows")"
+}
+dump() {
+    bin/compose exec -T db sh -ec 'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb-dump --skip-comments --order-by-primary --skip-lock-tables -u "$MARIADB_USER" "$MARIADB_DATABASE"'
+}
+
+start source
+migrate "$baseline"
+sql < tests/migration/legacy.sql
+bin/compose exec -T -u www-data php php -r '
+    foreach (["first", "second"] as $i => $name) {
+        $image = imagecreatetruecolor(2 + $i, 2);
+        imagewebp($image, "public/uploads/$name.webp");
+    }
+'
+snapshot original
+test "$(head -1 "$scratch/original.rows")" = "$(printf '2\t3000001400')"
+test "$(wc -l < "$scratch/original.media")" -eq 2
+dump > "$scratch/original.sql"
+bin/backup "$scratch/backup"
+
+start upgrade
+bin/restore "$scratch/backup"
+dump > "$scratch/restored.sql"
+cmp "$scratch/original.sql" "$scratch/restored.sql"
+snapshot restored
+migrate
+snapshot upgraded
+sql < tests/migration/upgraded.sql > "$scratch/zones"
+diff -u tests/migration/expected.txt "$scratch/zones"
+echo 'Verified LEGACY zone mapping, global delivery, nullable old zones and store currency.'
+
+# Exercise down only on an isolated copy with no post-upgrade writes.
+migrate "$baseline"
+snapshot rollback
+dump > "$scratch/rollback.sql"
+cmp "$scratch/original.sql" "$scratch/rollback.sql"
+echo 'Verified rollback to the original schema and data.'
+
+# With no store settings, promo currency must fall back to the test environment.
+echo 'DELETE FROM shop_store_settings' | sql
+migrate
+test "$(echo "SELECT COUNT(*) FROM shop_promo_code WHERE currency='UZS'" | sql)" = 2
+echo 'Verified repeat upgrade and fallback promo currency.'

@@ -1,0 +1,11 @@
+zones	2
+11	LEGACY-11	North
+15	LEGACY-11	North
+18	*	*
+22	LEGACY-22	north
+global routes	1
+legacy addresses	2
+legacy quotes	2
+legacy purchases	2
+USD promos	2
+blank store address	1

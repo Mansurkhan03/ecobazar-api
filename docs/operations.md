@@ -12,6 +12,29 @@ Run bin/backup /secure/path/new-backup to create a private archive directory wit
 
 Deploy a pinned API commit, composer.lock, migration version and compatible client builds together. Install production dependencies, back up, run migrations and check readiness before directing traffic to the new version. For an incompatible schema rollback, restore the previous backup and matching artifacts. Reconcile any orders placed since the backup before reopening checkout. Stage and verify with dedicated accounts before production.
 
+### Rehearse the delivery zone migration
+
+Run `bin/test-migration` from a prepared development checkout with Docker Compose,
+the installed PHP dependencies and the local PHP image. The drill starts two
+isolated projects with disposable database and upload volumes. It uses the
+12 migrations shared with API main at `e6e1f6a` through `Version20261218000300`
+and synthetic fixtures only. No production dump or credentials are needed.
+
+The drill backs up the old schema and two WebP files, restores them into the
+second project and compares the full logical dumps. It applies pending migrations
+including `Version20261222000100`. Check for two orders totaling 3,000,001,400
+minor units, unchanged addresses and media hashes, a single zone for the two
+North methods, a separate lowercase north zone and no zone for global delivery.
+Promo codes inherit USD from the fixture store and UZS on a repeat upgrade
+without store settings.
+
+The down migration drops zone assignments, store address and promo currency.
+The drill compares the rolled-back schema and data to the baseline before
+accepting any new writes. For a release rollback, pause writes and media jobs,
+restore the pre-upgrade archive to an empty project, compare order counts,
+totals, addresses and upload checksums, then start the matching previous API.
+Reconcile intervening writes and verify checkout before switching traffic.
+
 ## Production Compose
 
 Point API_HOST's DNS record at the deployment host. Allow inbound TCP 80 and 443. Set API_HOST, COMPOSE_FILE=docker-compose.yml:compose.production.yml, STOREFRONT_URL, SHOP_CURRENCY, CORS_ALLOW_ORIGIN and SMTP settings in the private .env.compose file. Run bin/bootstrap on the server. The override publishes only Caddy, uses persistent TLS storage and runs Symfony in production mode. Set PUBLIC_MEDIA_ORIGIN to the HTTPS API origin, without a trailing slash. Set SHOP_SECURE_COOKIES=1. Use storefront and API hostnames under the same site for the guest cookie. Keep the release directory and uploaded images on durable storage. Set secrets before starting the stack and keep the deployment checkout inaccessible to other host users.
