@@ -1,5 +1,6 @@
 """Run against an isolated local test stack. Creates unique fixtures."""
 from sitemap import verify_sitemap
+from checkout_history import verify_checkout_history
 from stock_retry import create_stock_fixture, verify_stock_retry
 from payme import verify_payme
 from returns import verify_returns
@@ -139,6 +140,7 @@ assert valid['total']==47500
 with concurrent.futures.ThreadPoolExecutor(2) as pool:
     receipts=list(pool.map(lambda _:place(buyer,valid,tag),range(2)))
 order=receipts[0]
+verify_checkout_history(compose, place, buyer, other, valid, tag, order)
 assert place(buyer, valid, tag)['id'] == order['id']
 place(buyer, old, tag, 409)
 assert call('/orders', token=buyer)['total'] == 1

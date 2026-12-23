@@ -1,5 +1,38 @@
 # Checkout contention
 
+## Order history and retries (P1-24)
+
+After taking the customer lock, checkout looks up the owner's request key.
+A match for another quote always returns 409, even when the requested quote
+already has its own order. On a key miss it checks the same owner's quote.
+Either match for the requested quote returns the saved order without adjusting
+inventory again. A miss on both paths continues to quote ownership validation.
+
+Run `bin/test-commerce` to repeat the check in `tests/checkout_history.py`.
+The fixture adds cancelled orders to a buyer with one real order. Each sample
+replays that order five times over HTTP. The baseline used API `8bd0b9c`
+with the same probe before adding the regression assertions.
+
+| Orders | Median before (ms) | Median after (ms) | DB bytes before | DB bytes after |
+| ---: | ---: | ---: | ---: | ---: |
+| 10 | 40.93 | 43.36 | 29,523 | 23,758 |
+| 1,000 | 71.87 | 44.16 | 676,693 | 23,758 |
+| 10,000 | 362.06 | 39.63 | 6,707,668 | 24,532 |
+
+These local timings vary with load. Bytes are the MariaDB global
+`Bytes_sent` delta over all five requests, including any health checks on
+the disposable database. The test allows 256 KiB per batch to accommodate
+background activity while catching a return to loading the full history.
+It also checks the key-miss path with 10,000 orders.
+
+On MariaDB 11.7.2, `EXPLAIN` on the two equivalent single-row selects
+reported `const` access and one estimated row each. The request-key query
+used the existing unique `owner` index on `(owner, request_key)`. The quote
+query used unique `quote_id` and still filtered by owner. No migration is
+needed.
+
+## Load test setup
+
 Run `bin/load-test-checkout --baseline` (archived API 3a8e345, requires Git history) then `bin/load-test-checkout` (current tracked files) from a development checkout with Docker, vendor dependencies, the PHP image and Python 3. The runner creates a disposable copy with independent keys, MariaDB volume, Mailpit and a random loopback port. Only the copy relaxes the login rate limit and instruments DBAL. It uses 30 static FPM workers with debug off.
 
 Baseline Transactions::beginWrite at request priority 12 starts a transaction before authentication for every unsafe main request under /api/. SELECT id FROM shop_write_lock WHERE id = 1 FOR UPDATE takes an exclusive InnoDB record lock. All writers queue on that row. This is not a named advisory lock. The response handler at priority 100 rolls back errors (>=400), otherwise flushes and commits, then dispatches queued notifications. Intermediate flushes stay in the transaction. The common first lock prevents cycles between cooperating writers while unrelated work, even login and quote computation, can block the entire queue.

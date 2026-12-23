@@ -189,21 +189,22 @@ final readonly class Orders
 
     public function place(User $user, int $quoteId, string $key, mixed $code = null, ?int $expectedTotal = null): object
     {
-        $this->transactions->lockCustomer($user->getId());
+        $owner = $user->getId();
+        $this->transactions->lockCustomer($owner);
 
-        foreach ($this->rows->list(Purchase::class, 'owner', $user->getId()) as $prior) {
-            if ($prior->requestKey === $key && $prior->quoteId !== $quoteId) {
+        $prior = $this->history->findCheckoutAttempt($owner, $quoteId, $key);
+
+        if ($prior !== null) {
+            if ($prior->quoteId !== $quoteId) {
                 throw new ConflictHttpException('This attempt belongs to a different quote.');
             }
 
-            if ($prior->quoteId === $quoteId) {
-                return $this->view($prior);
-            }
+            return $this->view($prior);
         }
 
         $quote = $this->rows->get(Quote::class, $quoteId);
 
-        if ($quote->owner !== $user->getId()) {
+        if ($quote->owner !== $owner) {
             throw new NotFoundHttpException();
         }
 
@@ -211,7 +212,7 @@ final readonly class Orders
             throw new ConflictHttpException('Promo code changed. Request a new quote.');
         }
 
-        $this->transactions->lockCheckout($user->getId(), $quote->promoCodeId);
+        $this->transactions->lockCheckout($owner, $quote->promoCodeId);
         $current = $this->calculate($user, $quote->deliveryZoneId, $quote->delivery, $quote->payment, $quote->promoCode);
 
         $fingerprint = hash('sha256', json_encode($current, JSON_THROW_ON_ERROR));
@@ -225,7 +226,7 @@ final readonly class Orders
         }
 
         $order = $this->rows->createPurchase();
-        $order->owner = $user->getId();
+        $order->owner = $owner;
         $order->customerName = $user->name;
         $order->customerEmail = $user->getEmail();
         $order->address = $quote->address;

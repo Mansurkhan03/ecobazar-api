@@ -29,6 +29,15 @@ final readonly class OrderHistory
         return rtrim($this->parameters->getString('shop.frontend'), '/') . '/orders/' . $order->id;
     }
 
+    public function findCheckoutAttempt(int $owner, int $quoteId, string $key): ?Purchase
+    {
+        $orders = $this->em->getRepository(Purchase::class);
+
+        // A key bound to another quote takes precedence over a quote replay.
+        return $orders->findOneBy(['owner' => $owner, 'requestKey' => $key])
+            ?? $orders->findOneBy(['owner' => $owner, 'quoteId' => $quoteId]);
+    }
+
     public function listOrders(User $user, int $page, int $limit): object
     {
         Input::number($page, 'page', 1);
