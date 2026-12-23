@@ -1,4 +1,5 @@
 """Run against an isolated local test stack. Creates unique fixtures."""
+from catalog_queries import verify_catalog_queries
 from sitemap import verify_sitemap
 from checkout_history import verify_checkout_history
 from stock_retry import create_stock_fixture, verify_stock_retry
@@ -301,3 +302,4 @@ with urllib.request.urlopen(request, timeout=20) as response:
     exposed = response.headers.get('Access-Control-Expose-Headers', '')
     assert 'retry-after' in [name.strip().lower() for name in exposed.split(',')], exposed
 print('Verified Retry-After visibility for the storefront origin.')
+verify_catalog_queries(call, compose)

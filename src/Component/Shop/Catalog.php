@@ -17,7 +17,11 @@ use stdClass;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
+use function array_column;
+use function array_keys;
 use function array_map;
+use function array_merge;
+use function array_unique;
 use function count;
 use function get_object_vars;
 use function max;
@@ -92,10 +96,47 @@ final readonly class Catalog
 
     public function project(Product $product, Request $request): object
     {
-        $view = clone $product;
-        $result = (object) get_object_vars($view);
+        $category = $this->rows->get(Category::class, $product->categoryId);
+        return $this->projectProducts([$product], [$product->id => $category->name], $request)[0];
+    }
+
+    private function projectProducts(array $products, array $categoryByProduct, Request $request): array
+    {
+        $ids = array_keys($categoryByProduct);
+        $variants = $this->inventory->variantsByProduct($ids, true);
+        $reviews = [];
+
+        foreach ($this->rows->matching(Review::class, ['productId' => $ids, 'status' => 'approved']) as $review) {
+            $reviews[$review->productId][] = $review;
+        }
+
+        $imageIds = array_unique(array_merge(...array_column($products, 'imageIds')));
+        $urls = [];
+
+        if ($imageIds !== []) {
+            foreach ($this->rows->matching(Media::class, ['id' => $imageIds]) as $media) {
+                $urls[$media->id] = $this->imageUrl($media, $request);
+            }
+        }
+
+        // The page query determines offer order, independent of ORM hydration order.
+        $byId = array_column($products, null, 'id');
+        $items = [];
+
+        foreach ($categoryByProduct as $id => $category) {
+            $product = $byId[$id] ?? throw new NotFoundHttpException('Product unavailable.');
+            $images = array_map(static fn ($key) => $urls[$key] ?? throw new NotFoundHttpException('Record unavailable.'), $product->imageIds);
+            $items[] = $this->view($product, $category, $images, $variants[$id] ?? [], $reviews[$id] ?? []);
+        }
+
+        return $items;
+    }
+
+    private function view(Product $product, string $category, array $images, array $variants, array $reviews): object
+    {
+        $result = (object) get_object_vars($product);
         unset($result->imageIds, $result->categoryId);
-        $result->variants = $this->inventory->listVariants($product->id, true);
+        $result->variants = $variants;
 
         $offer = $result->variants[0] ?? null;
 
@@ -116,20 +157,18 @@ final readonly class Catalog
             $result->unit = $offer->unit;
         }
 
-        $result->category = $this->rows->get(Category::class, $product->categoryId)->name;
-        $result->images = array_map(fn ($id) => $this->image($id, $request)->url, $product->imageIds);
+        $result->category = $category;
+        $result->images = $images;
         $result->reviews = [];
         $sum = 0;
 
-        foreach ($this->rows->list(Review::class, 'productId', $product->id) as $review) {
-            if ($review->status === 'approved') {
-                $item = new stdClass();
-                $item->author = $review->author;
-                $item->rating = $review->rating;
-                $item->comment = $review->comment;
-                $result->reviews[] = $item;
-                $sum += $review->rating;
-            }
+        foreach ($reviews as $review) {
+            $item = new stdClass();
+            $item->author = $review->author;
+            $item->rating = $review->rating;
+            $item->comment = $review->comment;
+            $result->reviews[] = $item;
+            $sum += $review->rating;
         }
 
         $result->rating = $result->reviews === [] ? null : $sum / count($result->reviews);
@@ -141,9 +180,14 @@ final readonly class Catalog
         $media = $this->rows->get(Media::class, $id);
         $result = new stdClass();
         $result->id = $media->id;
-        $origin = $this->parameters->getString('shop.media_origin');
-        $result->url = ($origin !== '' ? $origin : $request->getSchemeAndHttpHost()) . $request->getBasePath() . '/uploads/' . $media->filename;
+        $result->url = $this->imageUrl($media, $request);
         return $result;
+    }
+
+    private function imageUrl(Media $media, Request $request): string
+    {
+        $origin = $this->parameters->getString('shop.media_origin');
+        return ($origin !== '' ? $origin : $request->getSchemeAndHttpHost()) . $request->getBasePath() . '/uploads/' . $media->filename;
     }
 
     public function search(Request $request): object
@@ -165,7 +209,7 @@ final readonly class Catalog
 
         $result = new stdClass();
         $result->total = (int) $this->database->fetchOne('SELECT COUNT(*)' . $conditions, $parameters);
-        $select = 'SELECT p.id';
+        $select = 'SELECT p.id, c.name AS category';
         $order = 'p.id';
 
         if ($request->query->getString('sort') === 'price') {
@@ -177,10 +221,12 @@ final readonly class Catalog
 
         $page = min(1000000000, max(1, $request->query->getInt('page', 1)));
         $sql = $select . $conditions . ' ORDER BY ' . $order . ' LIMIT 12 OFFSET ' . (($page - 1) * 12);
+        $categories = array_column($this->database->fetchAllAssociative($sql, $parameters), 'category', 'id');
         $result->items = [];
 
-        foreach ($this->database->fetchFirstColumn($sql, $parameters) as $id) {
-            $result->items[] = $this->project($this->rows->get(Product::class, (int) $id), $request);
+        if ($categories !== []) {
+            $products = $this->rows->matching(Product::class, ['id' => array_keys($categories)]);
+            $result->items = $this->projectProducts($products, $categories, $request);
         }
 
         return $result;

@@ -67,6 +67,9 @@ def verify_catalog_offers(call, admin, category):
     assert first['total'] == second['total'] == 14
     assert [p['id'] for p in first['items']] == others
     assert [p['id'] for p in second['items']] == [pid, sold]
+    unavailable = second['items'][1]
+    assert unavailable['stock'] == 0 and unavailable['price'] == 50
+    assert unavailable['reviews'] == [] and unavailable['rating'] is None and unavailable['images'] == []
     for item in (second['items'][0], call(f'/products/{pid}')):
         assert (item['price'], item['stock'], item['sku']) == (500, 2, 'PROBE-BOX'), item
         assert item['variantId'] == item['variants'][1]['id']

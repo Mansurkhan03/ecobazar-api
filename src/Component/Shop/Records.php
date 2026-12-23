@@ -195,6 +195,11 @@ final readonly class Records
         return $query->getQuery()->getResult();
     }
 
+    public function matching(string $class, array $criteria): array
+    {
+        return $this->em->getRepository($class)->findBy($criteria, ['id' => 'ASC']);
+    }
+
     public function remove(object $row): void
     {
         $this->em->remove($row);
