@@ -17,6 +17,7 @@ use function str_starts_with;
 final class ErrorLanguage
 {
     private const MESSAGES = [
+        'Reorder changed. Review the items again.' => ['Ma’lumotlar o‘zgardi. Mahsulotlarni qayta tekshiring.', 'Данные изменились. Проверьте товары ещё раз.'],
         'Invalid email or password.' => ['Email yoki parol noto‘g‘ri.', 'Неверная почта или пароль.'],
         'Expected a JSON object.' => ['JSON obyekti kutilgan.', 'Ожидался объект JSON.'],
         'Internal server error.' => ['Serverda ichki xato.', 'Внутренняя ошибка сервера.'],

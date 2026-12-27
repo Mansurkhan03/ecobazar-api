@@ -84,6 +84,20 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
             }
         }
 
+        if ($path === '/products' && $method === 'get') {
+            foreach (['q', 'category'] as $field) {
+                $parameters[] = new Parameter($field, 'query', schema: ['type' => 'string']);
+            }
+
+            foreach (['minPrice', 'maxPrice'] as $field) {
+                $parameters[] = new Parameter($field, 'query', description: 'Inclusive bound in minor units on an available active pack.', schema: ['type' => 'integer', 'minimum' => 0, 'maximum' => 2147483647]);
+            }
+
+            $parameters[] = new Parameter('inStock', 'query', schema: ['type' => 'integer', 'enum' => [0, 1]]);
+            $parameters[] = new Parameter('sort', 'query', schema: ['type' => 'string', 'enum' => ['price']]);
+            $parameters[] = new Parameter('page', 'query', schema: ['type' => 'integer', 'minimum' => 1]);
+        }
+
         if ($path === '/admin/analytics') {
             foreach (['from', 'to'] as $key) {
                 $parameters[] = new Parameter($key, 'query', schema: ['type' => 'string', 'format' => 'date']);

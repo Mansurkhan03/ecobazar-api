@@ -73,4 +73,16 @@ def verify_catalog_offers(call, admin, category):
     for item in (second['items'][0], call(f'/products/{pid}')):
         assert (item['price'], item['stock'], item['sku']) == (500, 2, 'PROBE-BOX'), item
         assert item['variantId'] == item['variants'][1]['id']
+    filtered = '/products?q=offerprobe&inStock=1&sort=price'
+    assert call(filtered)['total'] == 13
+    assert call(filtered + '&page=2')['items'][0]['id'] == pid
+    assert call(filtered + '&maxPrice=120')['total'] == 0
+    bag = call(filtered + '&minPrice=300&maxPrice=300')
+    assert bag['total'] == 1 and bag['items'][0]['sku'] == 'PROBE-BAG'
+    assert [v['price'] for v in bag['items'][0]['variants']] == [300]
+    assert call(filtered + '&category=Missing&minPrice=300')['total'] == 0
+    assert call(filtered + '&maxPrice=400')['items'][0]['id'] == pid
+    assert call(filtered + '&minPrice=500')['total'] == 1
+    for invalid in ['minPrice=-1', 'maxPrice=1.5', 'minPrice=400&maxPrice=300', 'inStock=no']:
+        call('/products?' + invalid, expected=422)
     print('Verified public variant price, stable pagination and sold-out ordering.')

@@ -20,6 +20,7 @@
 /payments/payme/webhook: {post: [jsonrpc, id, method, params]}
 /orders: {get: [], post: [quoteId, promoCode, expectedTotal]}
 '/orders/{id}': {get: []}
+'/orders/{id}/reorder': {get: [], post: [revision]}
 '/content/{slug}': {get: []}
 /admin/analytics: {get: []}
 /admin/category-options: {get: []}

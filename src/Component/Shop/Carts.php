@@ -110,15 +110,18 @@ final readonly class Carts
             $variant = $this->inventory->resolve($guest->productId, $guest->variantId);
 
             if ($variant->isActive && $p !== null && $this->catalog->isPublic($p)) {
-                $quantity = $guest->quantity;
+                $existing = 0;
 
                 foreach ($this->lines($owner) as $line) {
                     if ($line->variantId === $guest->variantId) {
-                        $quantity += $line->quantity;
+                        $existing = $line->quantity;
                     }
                 }
 
-                $this->put($owner, $p->id, min($quantity, $variant->stockQuantity), $variant->id);
+                // A guest merge must never reduce an existing saved line when stock has fallen.
+                if ($variant->stockQuantity > $existing) {
+                    $this->put($owner, $p->id, min($existing + $guest->quantity, $variant->stockQuantity), $variant->id);
+                }
             }
 
             $this->rows->remove($guest);

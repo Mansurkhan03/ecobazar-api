@@ -18,15 +18,19 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 use function array_column;
+use function array_filter;
 use function array_keys;
 use function array_map;
 use function array_merge;
 use function array_unique;
+use function array_values;
 use function count;
 use function get_object_vars;
 use function max;
 use function mb_strtolower;
 use function min;
+use function preg_match;
+use function trim;
 
 final readonly class Catalog
 {
@@ -100,7 +104,7 @@ final readonly class Catalog
         return $this->projectProducts([$product], [$product->id => $category->name], $request)[0];
     }
 
-    private function projectProducts(array $products, array $categoryByProduct, Request $request): array
+    private function projectProducts(array $products, array $categoryByProduct, Request $request, ?int $minimum = null, ?int $maximum = null): array
     {
         $ids = array_keys($categoryByProduct);
         $variants = $this->inventory->variantsByProduct($ids, true);
@@ -126,7 +130,15 @@ final readonly class Catalog
         foreach ($categoryByProduct as $id => $category) {
             $product = $byId[$id] ?? throw new NotFoundHttpException('Product unavailable.');
             $images = array_map(static fn ($key) => $urls[$key] ?? throw new NotFoundHttpException('Record unavailable.'), $product->imageIds);
-            $items[] = $this->view($product, $category, $images, $variants[$id] ?? [], $reviews[$id] ?? []);
+            $packs = $variants[$id] ?? [];
+
+            if ($minimum !== null || $maximum !== null) {
+                $packs = array_values(array_filter($packs, static fn ($pack) => $pack->stockQuantity > 0
+                    && ($minimum === null || $pack->price >= $minimum)
+                    && ($maximum === null || $pack->price <= $maximum)));
+            }
+
+            $items[] = $this->view($product, $category, $images, $packs, $reviews[$id] ?? []);
         }
 
         return $items;
@@ -190,12 +202,61 @@ final readonly class Catalog
         return ($origin !== '' ? $origin : $request->getSchemeAndHttpHost()) . $request->getBasePath() . '/uploads/' . $media->filename;
     }
 
+    private function priceBound(Request $request, string $field): ?int
+    {
+        if (!$request->query->has($field)) {
+            return null;
+        }
+
+        $raw = $request->query->getString($field);
+
+        if (!preg_match('/^[0-9]{1,10}$/D', $raw)) {
+            Input::reject($field);
+        }
+
+        return Input::number((int) $raw, $field, 0, 2147483647);
+    }
+
     public function search(Request $request): object
     {
         $category = $request->query->getString('category');
-        $term = mb_strtolower($request->query->getString('q'));
+        $term = mb_strtolower(trim($request->query->getString('q')));
+        $minimum = $this->priceBound($request, 'minPrice');
+        $maximum = $this->priceBound($request, 'maxPrice');
+
+        if ($minimum !== null && $maximum !== null && $minimum > $maximum) {
+            Input::reject('maxPrice');
+        }
+
+        $stock = $request->query->getString('inStock', '0');
+
+        if ($stock !== '0' && $stock !== '1') {
+            Input::reject('inStock');
+        }
+
+        // Pick one matching pack before counting and paging, in the same order as Inventory.
+        $offer = 'SELECT v.price FROM shop_product_variant v
+            WHERE v.product_id = p.id AND v.is_active = 1 AND v.stock_quantity > 0';
+        $bounds = [];
+
+        if ($minimum !== null) {
+            $offer .= ' AND v.price >= ?';
+            $bounds[] = $minimum;
+        }
+
+        if ($maximum !== null) {
+            $offer .= ' AND v.price <= ?';
+            $bounds[] = $maximum;
+        }
+
+        $offer .= ' ORDER BY v.is_default DESC, v.sort_order, v.id LIMIT 1';
         $conditions = ' FROM shop_product p JOIN shop_category c ON c.id = p.category_id WHERE p.published = 1 AND c.visible = 1 AND p.currency = ?';
         $parameters = [$this->currency()];
+
+        if ($stock === '1' || $bounds !== []) {
+            $conditions .= ' AND (' . $offer . ') IS NOT NULL';
+            $parameters = array_merge($parameters, $bounds);
+        }
 
         if ($term !== '') {
             $conditions .= ' AND LOCATE(?, LOWER(p.name)) > 0';
@@ -213,9 +274,8 @@ final readonly class Catalog
         $order = 'p.id';
 
         if ($request->query->getString('sort') === 'price') {
-            $select .= ', (SELECT v.price FROM shop_product_variant v
-                WHERE v.product_id = p.id AND v.is_active = 1 AND v.stock_quantity > 0
-                ORDER BY v.is_default DESC, v.sort_order, v.id LIMIT 1) AS offer_price';
+            $select .= ', (' . $offer . ') AS offer_price';
+            $parameters = array_merge($bounds, $parameters);
             $order = 'offer_price IS NULL, offer_price, p.id';
         }
 
@@ -226,7 +286,7 @@ final readonly class Catalog
 
         if ($categories !== []) {
             $products = $this->rows->matching(Product::class, ['id' => array_keys($categories)]);
-            $result->items = $this->projectProducts($products, $categories, $request);
+            $result->items = $this->projectProducts($products, $categories, $request, $minimum, $maximum);
         }
 
         return $result;

@@ -29,6 +29,27 @@ paths:
         "422": *requestError
         "409": *requestError
         "404": *requestError
+  "/orders/{id}/reorder":
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+    get:
+      responses:
+        "200": &reorder {"description": "Review current packs without placing an order", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Reorder"}}}}
+        "404": *requestError
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision]
+              properties:
+                revision: {type: string}
+      responses:
+        "200": *reorder
+        "404": *requestError
+        "409": *requestError
+        "422": *requestError
   "/products":
     get:
       responses:
@@ -316,6 +337,25 @@ components:
         carrier: {"type": ["string", "null"]}
         trackingNumber: {"type": ["string", "null"]}
         shippedAt: {"type": ["integer", "null"]}
+    Reorder:
+      type: object
+      required: [revision, currency, items]
+      properties:
+        revision: {type: string}
+        currency: {type: string}
+        items:
+          type: array
+          items:
+            type: object
+            required: [name, label, requested, existing, quantity, oldPrice, price]
+            properties:
+              name: {type: string}
+              label: {type: string}
+              requested: {type: integer}
+              existing: {type: integer}
+              quantity: {type: integer}
+              oldPrice: {type: [integer, 'null']}
+              price: {type: [integer, 'null']}
     OrderLine:
       type: object
       required: ["name", "quantity", "variantLabel"]

@@ -1,4 +1,5 @@
 """Run against an isolated local test stack. Creates unique fixtures."""
+from reorder import verify_reorder
 from catalog_queries import verify_catalog_queries
 from sitemap import verify_sitemap
 from checkout_history import verify_checkout_history
@@ -168,6 +169,7 @@ admin('/delivery-zones/'+str(south), 'PATCH', dict(isActive=False,name='Changed'
 assert call('/orders/'+str(order['id']),token=buyer)['address'] == 'Market Street, South'
 assert order['id']==receipts[1]['id'] and order['paymentStatus']=='pending'
 assert call('/products/'+str(pid))['stock']==1
+verify_reorder(call, admin, order['id'], buyer, other, lambda client: login('customer-'+tag+'@example.test',client), pid, category['id'])
 call('/orders/'+str(order['id']),token=other,expected=404)
 call('/orders',expected=401)
 assert call('/orders',token=other)=={'items':[], 'total':0, 'page':1, 'limit':10}
@@ -278,6 +280,8 @@ verify_stock_retry(admin, category['id'])
 admin('/products/'+str(pid),'PATCH',{'published':False})
 call('/products/'+str(pid),expected=404)
 assert call('/orders/'+str(order['id']),token=buyer)['items'][0]['price']==21500
+missing = call(f"/orders/{order['id']}/reorder", token=buyer)['items'][0]
+assert missing['quantity'] == 0 and missing['price'] is None
 call('/auth/logout','POST',token=buyer,expected=204)
 call('/me',token=buyer,expected=401)
 print('Verified permissions, guest merge, moderation, UZS quotes, concurrent retries, stock, snapshots, COD collection, analytics and logout.')

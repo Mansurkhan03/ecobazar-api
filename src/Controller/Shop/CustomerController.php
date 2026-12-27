@@ -14,6 +14,7 @@ use App\Component\Shop\Catalog;
 use App\Component\Shop\Input;
 use App\Component\Shop\Orders;
 use App\Component\Shop\Records;
+use App\Component\Shop\Reorder;
 use App\Component\User\UserManager;
 use App\Controller\Base\AbstractController;
 use App\Entity\Address;
@@ -248,6 +249,15 @@ final class CustomerController extends AbstractController
         }
 
         return new JsonResponse($result);
+    }
+
+    #[Route('/orders/{id<\d+>}/reorder', methods: ['GET', 'POST'])]
+    public function reorder(int $id, Request $request, Reorder $reorder): JsonResponse
+    {
+        $revision = $request->isMethod('POST') ? Input::text(Input::read($request, 'revision')->revision ?? null, 'revision', 64) : null;
+        $result = $reorder->review($id, $this->getUser(), $revision);
+
+        return new JsonResponse($result, 200, ['Cache-Control' => 'private, no-store']);
     }
 
     #[Route('/orders/{id<\d+>}', methods: ['GET'])]
