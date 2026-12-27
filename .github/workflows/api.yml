@@ -6,7 +6,7 @@ jobs:
   commerce:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sh tests/setup-local.sh
       - run: bin/bootstrap
       - run: bin/compose exec -T php composer validate --no-check-publish
