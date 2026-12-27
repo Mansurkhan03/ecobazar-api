@@ -12,6 +12,9 @@ services:
     depends_on: [nginx]
   nginx:
     ports: !reset []
+  alerts:
+    environment:
+      APP_ENV: prod
   php:
     environment:
       APP_ENV: prod

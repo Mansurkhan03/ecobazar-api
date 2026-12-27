@@ -186,6 +186,22 @@ async function run() {
     await page.locator('summary').first().click()
     await expect(page.locator('pre').filter({hasText:'delivered'}).first()).toBeVisible()
     await verifyStockRetry(page)
+    await page.goto('http://127.0.0.1:18512/#/products')
+    await page.getByText('Import and export products', {exact:true}).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button',{name:'Download template'}).click()
+    const template = await download
+    expect(template.suggestedFilename()).toBe('template.xlsx')
+    await page.getByLabel('Preview import').setInputFiles({
+      name:'template.xlsx', mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: await require('node:fs/promises').readFile(await template.path())
+    })
+    await expect(page.getByRole('button',{name:'Confirm import'})).toBeVisible()
+    await page.goto('http://127.0.0.1:18512/#/settings')
+    await page.getByText('Telegram alerts',{exact:true}).click()
+    await expect(page.locator('details .topics input[value="low_stock"]')).not.toBeChecked()
+    await expect(page.locator('details .topics input')).toHaveCount(7)
+    console.log('Verified live XLSX template preview and Telegram settings.')
     console.log('Verified live admin staff and audit views with the order lifecycle.')
   } finally {
     if (browser) await browser.close()

@@ -7,6 +7,9 @@ services:
   php:
     environment:
       APP_ENV: dev
+      TELEGRAM_BOT_TOKEN: "123456:isolated_test_only"
+      TELEGRAM_CHAT_ID: "-456"
+      SHOP_ADMIN_URL: "http://127.0.0.1:18522"
       METRICS_TOKEN: isolated-test-token
       PAYME_MERCHANT_ID: sandbox-shop
       PAYME_MERCHANT_KEY: isolated-payme-test-key

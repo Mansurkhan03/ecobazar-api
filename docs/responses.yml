@@ -221,8 +221,58 @@ paths:
       responses:
         "200": {"description": "AuditEntryPage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AuditEntryPage"}}}}
         "422": *requestError
+  "/admin/catalog/export":
+    get:
+      responses:
+        "200": {description: Catalog file, content: {application/json: {schema: {$ref: '#/components/schemas/CatalogFile'}}}}
+        "422": *requestError
+  "/admin/catalog/import":
+    post:
+      responses:
+        "200": {description: Import preview or result, content: {application/json: {schema: {$ref: '#/components/schemas/CatalogImport'}}}}
+        "422": *requestError
+        "409": *requestError
+  "/admin/alerts":
+    get:
+      responses:
+        "200": &alertSettings {description: Telegram settings, content: {application/json: {schema: {$ref: '#/components/schemas/AlertSettings'}}}}
+    patch:
+      responses:
+        "200": *alertSettings
+        "422": *requestError
 components:
   schemas:
+    CatalogFile:
+      type: object
+      required: [file]
+      properties:
+        file: {type: string, contentEncoding: base64}
+    CatalogImport:
+      type: object
+      required: [created, updated, applied, revision, errors]
+      properties:
+        created: {type: integer}
+        updated: {type: integer}
+        applied: {type: boolean}
+        revision: {type: string}
+        errors:
+          type: array
+          items:
+            type: object
+            required: [row, field]
+            properties:
+              row: {type: integer}
+              field: {type: string}
+    AlertSettings:
+      type: object
+      additionalProperties: false
+      required: [configured, available, topics, pending, failed]
+      properties:
+        configured: {type: boolean}
+        available: {type: array, items: {type: string}}
+        topics: {type: array, items: {type: string}}
+        pending: {type: integer}
+        failed: {type: integer}
     Violation:
       type: object
       required: ["propertyPath", "message"]

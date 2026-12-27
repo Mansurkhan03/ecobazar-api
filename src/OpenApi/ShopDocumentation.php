@@ -84,6 +84,12 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
             }
         }
 
+        if ($path === "/admin/catalog/export") {
+            foreach (["format","q","status","template"] as $key) {
+                $parameters[] = new Parameter($key, "query", schema:["type" => "string"]);
+            }
+        }
+
         if ($path === '/products' && $method === 'get') {
             foreach (['q', 'category'] as $field) {
                 $parameters[] = new Parameter($field, 'query', schema: ['type' => 'string']);
@@ -151,14 +157,14 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
         foreach ($fields as $field) {
             $properties[$field] = match ($field) {
                 'id' => ['oneOf' => [['type' => 'integer'], ['type' => 'string']]],
-                'roles' => ['type' => 'array','items' => ['type' => 'string']],
+                'roles', 'topics' => ['type' => 'array','items' => ['type' => 'string']],
                 'params' => ['type' => 'object'],
                 'items', 'variants' => ['type' => 'array', 'items' => ['type' => 'object']],
                 'discountValue', 'expectedTotal' => ['type' => 'integer'],
                 'deliveryZoneId', 'maxDiscountAmount', 'minCartTotal', 'startsAt', 'expiresAt', 'usageLimit', 'perCustomerLimit' => ['type' => 'integer', 'nullable' => true],
                 'variantId', 'stockQuantity', 'sortOrder', 'lowStockThreshold', 'quantityDelta', 'expectedQuantity', 'amount', 'returnId', 'rating', 'quantity', 'delivery', 'quoteId', 'version', 'categoryId', 'price', 'stock', 'fee' => ['type' => 'integer'],
                 'isActive', 'visible', 'published', 'enabled' => ['type' => 'boolean'],
-                'file' => ['type' => 'string', 'format' => 'binary'],
+                'file' => ['type' => 'string', 'format' => $fields === ['file'] ? 'binary' : 'byte'],
                 'imageIds' => ['type' => 'array', 'items' => ['type' => 'integer']],
                 'paymentMethods' => ['type' => 'array', 'items' => ['type' => 'string']],
                 default => ['type' => 'string'],

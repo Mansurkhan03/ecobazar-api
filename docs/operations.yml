@@ -61,3 +61,6 @@
 /admin/staff: {get: []}
 /admin/customers: {get: []}
 '/admin/staff/{id}/roles': {patch: [roles]}
+/admin/catalog/import: {post: [format, file, revision]}
+/admin/catalog/export: {get: []}
+/admin/alerts: {get: [], patch: [topics]}

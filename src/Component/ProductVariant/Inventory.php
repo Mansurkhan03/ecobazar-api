@@ -6,6 +6,7 @@ namespace App\Component\ProductVariant;
 
 use App\Component\InventoryMovement\InventoryMovementFactory;
 use App\Component\InventoryMovement\InventoryMovementManager;
+use App\Component\Notification\Alerts;
 use App\Component\Shop\Input;
 use App\Component\Shop\Records;
 use App\Component\User\CurrentUser;
@@ -35,6 +36,7 @@ final readonly class Inventory
         private ProductVariantManager $manager,
         private InventoryMovementFactory $events,
         private InventoryMovementManager $ledger,
+        private Alerts $alerts,
     ) {
     }
 
@@ -232,6 +234,11 @@ final readonly class Inventory
         }
 
         $this->ledger->save($entry, true);
+        $threshold = $variant->lowStockThreshold ?? 5;
+
+        if ($variant->isActive && $entry->stockBefore > $threshold && $entry->stockAfter <= $threshold) {
+            $this->alerts->stock($entry, $this->rows->get(Product::class, $variant->productId)->name);
+        }
 
         return $entry;
     }

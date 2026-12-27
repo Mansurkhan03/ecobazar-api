@@ -65,6 +65,11 @@ for (const key of [
     "/products get 200",
     "/admin/orders/{id} get 200",
     "/admin/products post 201",
+    "/admin/catalog/import post 200",
+    "/admin/catalog/import post 409",
+    "/admin/catalog/export get 200",
+    "/admin/alerts get 200",
+    "/admin/alerts patch 200",
 ]) {
     assert(seen.has(key), "Missing API sample: " + key);
 }

@@ -52,3 +52,76 @@ Use the matching parent RELEASE.md for Linux installation and CI. Keep host secr
 From the parent, install ops/systemd/ecobazar-* under /etc/systemd/system, reload systemd and enable both timers, or install ops/cron/ecobazar.cron instead. With the host environment loaded run bin/health-alert --test, bin/health-alert, bin/backup-offsite and bin/restore-drill. Check the alert destination, timestamps, restored counts and media verification. The drill always uses disposable volumes. For actual disaster recovery use bin/restore-drill --extract /secure/new-directory to verify and retain plaintext, then run api/bin/restore against a separately provisioned empty recovery stack. Remove plaintext promptly.
 
 These backups cover the Compose db service and public/uploads only. Do not use them as evidence of a Render/Aiven or external object storage backup. Schedule during a write and pruning pause as described above. Use private encrypted scratch storage for plaintext, track backup age, and test access to the remote and escrowed key before a release.
+
+## Catalog transfers
+
+Apply migration `Version20261223000100` before enabling the new admin controls.
+Users with catalog access can open **Products → Import and export products**.
+Create a category first. Download a template or export the current search and
+publication filters across all pages. Narrow the filters for more than 500 variants.
+The template contains a sample SKU. Replace it before importing real data.
+
+Use a UTF-8 comma-separated CSV or the first worksheet of a plain XLSX file.
+Keep the seven headers in order and use at most 500 data rows and 562 KB per file.
+Use text for SKUs with leading zeros. Formulas are rejected in XLSX. CSV exports
+prefix spreadsheet formula markers with an apostrophe. XLSX exports use text cells.
+
+| Column | Meaning |
+| --- | --- |
+| sku | Unique pack code, normalized to uppercase |
+| name | Product name shared by its packs |
+| categoryId | Existing category ID shared by its packs |
+| price | Integer minor units, e.g. 12500 for 125 UZS |
+| currency | Current store currency |
+| stock | Absolute quantity for this pack |
+| unit | Pack unit |
+
+Select the file to preview row errors and counts. Unknown SKUs become new
+unpublished products. Existing SKUs retain publication state, media and other
+packs. Changes to name and category affect all packs of the same product.
+Stock changes appear in the inventory ledger. Correct every error before confirming.
+If stock or product data has changed since preview, download fresh data and review it.
+
+API clients GET `/api/admin/catalog/export?format=xlsx&q=Apple&status=published`
+or append `template=1`. POST the base64 `file` and `format` to
+`/api/admin/catalog/import` and check `errors`. Resubmit both fields with the
+returned `revision` after confirmation. Only `applied: true` indicates a commit.
+HTTP 409 requires another review.
+
+## Telegram order and inventory alerts
+
+Use a separate test bot and private test chat during staging. Configure the following
+in private `.env.compose` or deployment secrets for both PHP and the worker.
+Never put real tokens in a tracked file, client build, chat message or command line.
+
+- `TELEGRAM_BOT_TOKEN` is the server-side bot credential.
+- `TELEGRAM_CHAT_ID` is the single numeric recipient, including a minus sign for groups.
+- `SHOP_ADMIN_URL` is the HTTPS admin base URL without a hash route or query.
+
+After backup and migration, recreate PHP to load changed environment variables,
+then enable **Store settings → Telegram alerts** as an administrator. Choose order
+events and optionally **Low stock**. Save the settings. All topics start disabled.
+An unconfigured bot skips new events. Run from the API checkout.
+
+```sh
+bin/compose up -d php nginx
+bin/compose --profile alerts up -d alerts
+bin/compose --profile alerts logs --tail 20 alerts
+```
+
+Alternatively schedule `bin/console shop:send-alerts` once per minute.
+The worker scans 25 due messages per pass. Disabled topics pause queued items.
+Changing the destination never forwards old alerts to a different chat.
+Failed attempts back off for 30, 60, 120, 240 and 480 seconds. After six failures
+inspect the failed count, chat membership, bot permissions and server configuration.
+Delivery logs report counts only. Stop workers before restoring backups and
+reconcile pending events before restarting to avoid replaying old notifications.
+
+For a staging smoke test, place a test order, retry with the same checkout key
+and verify one message with the order number, status, amount in minor units and
+admin link. No customer name, address or phone is included. Adjust a test SKU
+with threshold 5 through 6 → 5 → 4 → 6 → 5. Expect two stock messages with
+SKU, name, remaining quantity and the inventory link. Active variants with no
+custom threshold use 5. A committed event has a unique key and workers claim it
+before sending. A network interruption after Telegram accepts a message but
+before acknowledgment can still cause a duplicate on retry.

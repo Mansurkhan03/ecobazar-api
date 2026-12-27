@@ -154,12 +154,16 @@ for _ in range(2):
     assert revision['quote']['deliveryFee'] == 4500 and revision['quote']['id'] != old['id']
     assert call('/orders', token=buyer)['total'] == 0
     assert call('/products/'+str(pid))['stock'] == 3
+assert admin("/alerts","PATCH",dict(topics=["placed"]))["configured"]
 valid=call('/checkout/quote','POST',dict(address='Market Street',deliveryZoneId=south,
             delivery=delivery['id'],payment='cash'),buyer)
 assert valid['total']==47500
 with concurrent.futures.ThreadPoolExecutor(2) as pool:
     receipts=list(pool.map(lambda _:place(buyer,valid,tag),range(2)))
 order=receipts[0]
+assert admin("/alerts")["pending"]==1
+subprocess.run(compose+["exec","-T","php","php","-d","zend.assertions=1","tests/alerts.php"],check=True)
+admin("/alerts","PATCH",dict(topics=[]))
 verify_checkout_history(compose, place, buyer, other, valid, tag, order)
 assert place(buyer, valid, tag)['id'] == order['id']
 place(buyer, old, tag, 409)
@@ -325,6 +329,8 @@ with urllib.request.urlopen(request, timeout=20) as response:
     assert 'retry-after' in [name.strip().lower() for name in exposed.split(',')], exposed
 print('Verified Retry-After visibility for the storefront origin.')
 verify_catalog_queries(call, compose)
+from transfer import verify_transfer
+verify_transfer(call,admin,promo_buyer)
 
 if contracts is not None:
     document = subprocess.check_output(compose + ['exec', '-T', '-u', 'www-data', 'php',

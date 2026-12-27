@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Component\Shop;
 
+use App\Component\Notification\Alerts;
 use App\Component\Payment\PaymePaymentProvider;
 use App\Component\Payment\Providers;
 use App\Component\PaymentTransaction\Ledger;
@@ -36,7 +37,7 @@ use function time;
 
 final readonly class Orders
 {
-    public function __construct(private RequestStack $requests, private Promotions $promotions, private Inventory $inventory, private Catalog $catalog, private Records $rows, private Carts $carts, private Providers $providers, private OrderHistory $history, private Transactions $transactions, private PaymePaymentProvider $payme, private Ledger $ledger)
+    public function __construct(private Alerts $alerts, private RequestStack $requests, private Promotions $promotions, private Inventory $inventory, private Catalog $catalog, private Records $rows, private Carts $carts, private Providers $providers, private OrderHistory $history, private Transactions $transactions, private PaymePaymentProvider $payme, private Ledger $ledger)
     {
     }
 
@@ -277,6 +278,7 @@ final readonly class Orders
     private function saveOrder(Purchase $order): void
     {
         $this->rows->save($order);
+        $this->alerts->order($order);
 
         if (in_array($order->status, ['placed', 'shipped', 'delivered'], true)) {
             $this->transactions->afterCommit(new OrderStatusChanged(
@@ -330,6 +332,7 @@ final readonly class Orders
         $order->collected = $collected;
         $order->version++;
         $this->rows->save($order);
+        $this->alerts->order($order, "paid");
         $this->transactions->afterCommit(new OrderStatusChanged($order->customerEmail, $order->reference, 'paid', $this->history->getTrackingUrl($order)));
     }
 
@@ -345,6 +348,7 @@ final readonly class Orders
         $order->collected = 0;
         $order->version++;
         $this->rows->save($order);
+        $this->alerts->order($order);
     }
 
     public function transition(Purchase $order, object $input): object
