@@ -77,6 +77,18 @@ def check_notifications(receipt, statuses):
         if status == 'delivered':
             assert re.search(r'Delivered at \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC', body), body
 
+for language, expected_message in [
+    ('uz-UZ', 'Noto‘g‘ri qiymat kiritildi.'),
+    ('ru-RU, en;q=0.8', 'Указано неверное значение.'),
+    ('en', 'Invalid value for email.'),
+    ('de', 'Invalid value for email.'),
+]:
+    failure = call('/auth/register', 'POST', {'email': 'invalid'}, expected=422,
+                   extra={'Accept-Language': language})
+    assert failure['detail'] == expected_message, failure
+    assert failure['violations'] == [{'propertyPath': 'email', 'message': expected_message}]
+print('Verified localized errors, validation paths and English fallback.')
+
 call("/metrics", expected=403)
 metrics_header = {"X-Metrics-Token":"isolated-test-token"}
 baseline = call("/metrics", extra=metrics_header)

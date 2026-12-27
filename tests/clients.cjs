@@ -14,7 +14,7 @@ async function verifyStockRetry(page) {
     expect(await committed.json()).toMatchObject({stockBefore:2, stockAfter:6, stockQuantity:6})
     await route.abort('connectionreset')
   })
-  await page.getByRole('link', {name:/Ombor/}).click()
+  await page.getByRole('link', {name:/Inventory/}).click()
   const row = page.getByRole('row').filter({hasText:'Retry '})
   await row.getByRole('button', {name:'Adjust stock'}).click()
   const dialog = page.getByRole('dialog', {name:'Adjust stock'})

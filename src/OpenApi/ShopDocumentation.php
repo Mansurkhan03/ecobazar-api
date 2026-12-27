@@ -106,6 +106,11 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
         }
 
         $webhook = $path === '/payments/payme/webhook';
+
+        if (!$webhook) {
+            $parameters[] = new Parameter('Accept-Language', 'header', description: 'Preferred language for error messages (en, uz, ru). Unknown messages fall back to English. Codes and property paths are stable.', schema: ['type' => 'string', 'example' => 'uz']);
+        }
+
         $operation = new Operation(
             tags: $webhook ? ['Payme'] : [str_starts_with($path, '/admin/') ? 'Administration' : 'Storefront'],
             summary: $webhook ? 'Merchant JSON-RPC with HTTP Basic authentication (Paycom)' : strtoupper($method) . ' ' . $path,
