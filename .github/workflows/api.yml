@@ -14,7 +14,7 @@ jobs:
       - run: bin/compose exec -T -u www-data php bin/console lint:container
       - run: bin/compose exec -T php vendor/bin/php-cs-fixer check
       - run: bin/test-migration
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm ci --prefix tools/openapi --ignore-scripts --no-audit --no-fund
