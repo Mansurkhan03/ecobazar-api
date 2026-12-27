@@ -64,3 +64,6 @@
 /admin/catalog/import: {post: [format, file, revision]}
 /admin/catalog/export: {get: []}
 /admin/alerts: {get: [], patch: [topics]}
+/telemetry: {post: [kind, client]}
+/admin/monitoring: {get: []}
+/admin/monitoring/control: {post: []}

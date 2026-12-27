@@ -143,7 +143,7 @@ async function run() {
   try {
     for (const [client, port] of [['app', 18511], ['admin', 18512]]) {
       servers.push(spawn('./node_modules/.bin/vite', ['--host','127.0.0.1','--strictPort','--port',String(port)], {
-        cwd: '../' + client, env: {...process.env, VITE_API_URL: process.env.SHOP_TEST_URL}, stdio: 'ignore'
+        cwd: '../' + client, env: {...process.env, VITE_RELEASE:"def5678", VITE_API_URL: process.env.SHOP_TEST_URL}, stdio: 'ignore'
       }))
       for (let i = 0; i < 50; i++) {
         if (await fetch('http://127.0.0.1:' + port).then(r => r.ok, () => false)) break
@@ -173,6 +173,15 @@ async function run() {
     await page.getByLabel('Password').fill(process.env.TEST_PASSWORD)
     await page.getByRole('button', {name:'Sign in'}).click()
     await expect(page.locator('.metrics')).toBeVisible()
+    const telemetry=page.waitForResponse(r=>r.url().endsWith('/telemetry') && r.request().method()==='POST')
+    await page.evaluate(()=>window.dispatchEvent(new ErrorEvent('error',{message:'secret-test-123'})))
+    const reported=await telemetry
+    expect(reported.status()).toBe(204)
+    expect(reported.request().postDataJSON()).toEqual({kind:'error',client:'admin@def5678'})
+    await page.getByText('System events · 15 minutes').click()
+    await expect(page.locator('details')).toContainText('API abc1234 · admin@def5678')
+    await expect(page.locator('details')).toContainText('server 500')
+    await expect(page.locator('details')).not.toContainText('secret-test-123')
     await page.getByRole('link', {name:'Orders', exact:true}).click()
     await expect(page.locator('tbody')).toContainText(process.env.TEST_ORDER)
     await verifyRefundRetry(page)

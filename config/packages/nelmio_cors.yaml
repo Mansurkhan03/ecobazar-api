@@ -4,8 +4,8 @@ nelmio_cors:
         allow_origin: ['%env(CORS_ALLOW_ORIGIN)%']
         allow_credentials: true
         allow_methods: [GET, OPTIONS, POST, PUT, PATCH, DELETE]
-        allow_headers: [Content-Type, Authorization, Idempotency-Key]
-        expose_headers: [Retry-After]
+        allow_headers: [Content-Type, Authorization, Idempotency-Key, X-Shop-Release]
+        expose_headers: [Retry-After, X-Request-ID]
         max_age: 3600
     paths:
         '^/api': ~

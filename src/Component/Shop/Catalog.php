@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Component\Shop;
 
 use App\Component\Core\ParameterGetter;
+use App\Component\Media\ResponsiveImages;
 use App\Component\ProductVariant\Inventory;
 use App\Entity\Category;
 use App\Entity\DeliveryZone;
@@ -115,11 +116,12 @@ final readonly class Catalog
         }
 
         $imageIds = array_unique(array_merge(...array_column($products, 'imageIds')));
-        $urls = [];
+        $urls = $sources = [];
 
         if ($imageIds !== []) {
             foreach ($this->rows->matching(Media::class, ['id' => $imageIds]) as $media) {
                 $urls[$media->id] = $this->imageUrl($media, $request);
+                $sources[$media->id] = ResponsiveImages::sources($this->parameters->getString('shop.media').'/'.$media->filename, $urls[$media->id]);
             }
         }
 
@@ -138,7 +140,13 @@ final readonly class Catalog
                     && ($maximum === null || $pack->price <= $maximum)));
             }
 
-            $items[] = $this->view($product, $category, $images, $packs, $reviews[$id] ?? []);
+            $item = $this->view($product, $category, $images, $packs, $reviews[$id] ?? []);
+            $sets = array_map(static fn ($key) => $sources[$key] ?: null, $product->imageIds);
+
+            if (array_filter($sets)) {
+                $item->imageSources = $sets;
+            }
+            $items[] = $item;
         }
 
         return $items;

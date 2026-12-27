@@ -630,6 +630,13 @@ components:
           properties:
             category: {"type": "string"}
             images: {"type": "array", "items": {"type": "string"}}
+            imageSources:
+              type: array
+              items:
+                type: [object, "null"]
+                properties:
+                  webp: {type: string}
+                  avif: {type: string}
             reviews: {"type": "array", "items": {"$ref": "#/components/schemas/ReviewSummary"}}
             variantId: {"type": "integer"}
             variantLabel: {"type": "string"}

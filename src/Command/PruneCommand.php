@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Command;
 
 use App\Component\Core\ParameterGetter;
+use App\Component\Media\ResponsiveImages;
 use App\Component\Shop\Orders;
 use App\Component\Shop\Records;
 use App\Entity\Media;
@@ -58,7 +59,9 @@ final class PruneCommand extends Command
 
             foreach ($this->rows->list(Media::class) as $media) {
                 if ($media->created < time() - 86400 && !in_array($media->id, $used, true)) {
-                    $files[] = $this->params->getString('shop.media') . '/' . $media->filename;
+                    $path = $this->params->getString('shop.media') . '/' . $media->filename;
+                    $files[] = $path;
+                    array_push($files, ...ResponsiveImages::paths($path));
                     $this->rows->remove($media);
                 }
             }

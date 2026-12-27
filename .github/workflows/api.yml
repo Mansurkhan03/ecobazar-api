@@ -1,5 +1,7 @@
 name: API checks
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   commerce:
     runs-on: ubuntu-latest
@@ -7,6 +9,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: sh tests/setup-local.sh
       - run: bin/bootstrap
+      - run: bin/compose exec -T php composer validate --no-check-publish
       - run: bin/compose exec -T php composer audit --abandoned=report
       - run: bin/compose exec -T -u www-data php bin/console lint:container
       - run: bin/compose exec -T php vendor/bin/php-cs-fixer check
@@ -16,3 +19,4 @@ jobs:
           node-version: 22
       - run: npm ci --prefix tools/openapi --ignore-scripts --no-audit --no-fund
       - run: SHOP_TEST_CONTRACTS=1 bin/test-commerce
+      - run: git diff --exit-code -- composer.lock tools/openapi/package-lock.json

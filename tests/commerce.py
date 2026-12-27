@@ -122,6 +122,25 @@ with urllib.request.urlopen(upload) as response:
 admin('/products/'+str(pid),'PATCH',{'imageIds':[media['id']]})
 url=call('/products/'+str(pid))['images'][0]
 assert urllib.request.urlopen(url).read()[8:12]==b'WEBP'
+assert 'imageSources' not in call('/products/'+str(pid))
+large = subprocess.check_output(compose + ['exec','-T','php','php','-r',
+    'imagepng(imagecreatetruecolor(800,500));'])
+second = urllib.request.Request(root+'/admin/media', data=body.replace(pixel,large),
+    headers={'Authorization':'Bearer '+owner,'Content-Type':'multipart/form-data; boundary='+boundary})
+with urllib.request.urlopen(second) as response:
+    responsive=json.load(response)
+admin('/products/'+str(pid),'PATCH',{'imageIds':[media['id'],responsive['id']]})
+legacy, sources=call('/products/'+str(pid))['imageSources']
+assert legacy is None
+for fmt in ['avif','webp']:
+    candidates=sources[fmt].split(', ')
+    assert [v.split()[-1] for v in candidates]==['192w','384w','768w']
+    for item in candidates:
+        with urllib.request.urlopen(item.split()[0]) as response:
+            assert response.headers['Content-Type']=='image/'+fmt
+            assert len(response.read())>10
+admin('/products/'+str(pid),'PATCH',{'imageIds':[media['id']]})
+print('Verified legacy URL, AVIF and WebP upload variants and MIME types.')
 delivery=admin('/delivery','POST',{'name':'Courier '+tag,'fee':3500,'currency':'UZS','serviceArea':'*','enabled':True},201)
 guest=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 cart_path = '/cart/items/'+str(pid)
@@ -130,6 +149,24 @@ call(cart_path, 'PUT', dict(quantity=1, expectedQuantity=0), expected=409, clien
 assert call('/cart', client=guest)['items'][0]['quantity'] == 2
 buyer=customer(tag,guest)
 other=customer(tag+'b')
+call('/admin/monitoring',token=buyer,expected=403)
+call('/admin/monitoring/control','POST',{},buyer,403)
+call('/telemetry','POST',dict(kind='error',client='app@def5678',password='redaction-test'),expected=422)
+call('/telemetry','POST',dict(kind='vue',client='app@def5678'),expected=204)
+control=urllib.request.Request(root+'/admin/monitoring/control?token=redaction-test',data=b'{}',
+    headers={'Authorization':'Bearer '+owner,'X-Shop-Release':'admin@def5678','Content-Type':'application/json'})
+try:
+    urllib.request.urlopen(control)
+    raise AssertionError('Expected staging control failure')
+except urllib.error.HTTPError as error:
+    assert error.code==500
+    trace=error.headers['X-Request-ID']
+events=admin('/monitoring')['items']
+assert 'redaction-test' not in json.dumps(events) and owner not in json.dumps(events)
+assert any(e['id']==trace and e['release']=='abc1234' and e['client']=='admin@def5678' and e['status']==500 for e in events)
+assert any(e['client']=='app@def5678' and e['kind']=='vue' for e in events)
+assert call('/metrics',extra=metrics_header)['events']['server']>=1
+print('Verified staging control error, release, trace ID, access and redaction.')
 call('/admin/settings',token=buyer,expected=403)
 assert call('/cart',token=buyer)['items'][0]['quantity']==2
 from cart_sync import verify_cart_sync

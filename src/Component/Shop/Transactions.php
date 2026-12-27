@@ -38,7 +38,7 @@ final readonly class Transactions
     {
         $request = $event->getRequest();
 
-        if (!$event->isMainRequest() || $request->isMethodSafe() || !str_starts_with($request->getPathInfo(), '/api/')) {
+        if (!$event->isMainRequest() || $request->isMethodSafe() || $request->getPathInfo() === '/api/telemetry' || !str_starts_with($request->getPathInfo(), '/api/')) {
             return;
         }
 

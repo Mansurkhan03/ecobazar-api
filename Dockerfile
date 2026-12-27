@@ -6,9 +6,9 @@ ENV APP_ENV=prod APP_DEBUG=0 PORT=10000 \
     CORS_ALLOW_ORIGIN='^https://[a-z0-9-]+\.netlify\.app$'
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libjpeg62-turbo-dev libpng-dev libwebp-dev unzip \
-    && docker-php-ext-configure gd --with-jpeg --with-webp \
-    && docker-php-ext-install -j"$(nproc)" gd pdo_mysql \
+    && apt-get install -y --no-install-recommends libjpeg62-turbo-dev libpng-dev libwebp-dev libavif-dev libzip-dev unzip \
+    && docker-php-ext-configure gd --with-jpeg --with-webp --with-avif \
+    && docker-php-ext-install -j"$(nproc)" gd pdo_mysql zip \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /var/www/html

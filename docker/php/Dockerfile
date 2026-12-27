@@ -12,6 +12,7 @@ RUN apt-get update && apt-get install -y \
         # libxml2-dev \
         # for GD \
         libwebp-dev \
+        libavif-dev \
         libjpeg62-turbo-dev \
         libpng-dev \
         libfreetype6-dev \
@@ -19,6 +20,7 @@ RUN apt-get update && apt-get install -y \
         libicu-dev \
     && docker-php-ext-configure gd \
             --with-webp \
+            --with-avif \
             --with-jpeg \
             --with-freetype \
     && docker-php-ext-configure intl \

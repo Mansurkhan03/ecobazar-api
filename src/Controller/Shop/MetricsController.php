@@ -6,6 +6,7 @@ namespace App\Controller\Shop;
 
 use App\Component\Core\ParameterGetter;
 use App\Component\Shop\CheckoutMetrics;
+use App\Component\Shop\Monitoring;
 use App\Controller\Base\AbstractController;
 use Doctrine\DBAL\Connection;
 use stdClass;
@@ -14,6 +15,8 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
 use Throwable;
 
+use function array_column;
+use function array_count_values;
 use function fclose;
 use function fgets;
 use function hash_equals;
@@ -24,7 +27,7 @@ use function stream_socket_client;
 final class MetricsController extends AbstractController
 {
     #[Route('/metrics', methods: ['GET'])]
-    public function readMetrics(Request $request, ParameterGetter $settings, Connection $db, CheckoutMetrics $metrics): JsonResponse
+    public function readMetrics(Request $request, ParameterGetter $settings, Connection $db, CheckoutMetrics $metrics, Monitoring $monitor): JsonResponse
     {
         $secret = $settings->getString('shop.metrics_token');
 
@@ -36,6 +39,7 @@ final class MetricsController extends AbstractController
         $status->database = $this->isReady($db);
         $status->mailer = $this->isListening($settings);
         $status->checkout = $metrics->getSummary();
+        $status->events = array_count_values(array_column($monitor->events(), "kind"));
         $response = new JsonResponse($status);
         $response->headers->set('Cache-Control', 'private, no-store');
 
