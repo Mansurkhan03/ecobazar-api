@@ -9,6 +9,8 @@ def verify_promos(call, admin, owner, buyer, other, pid, delivery):
     fields = dict(code='  first ', discountType='percentage', discountValue=10)
     promo = admin(path, 'POST', fields, 201)
     assert promo['code'] == 'FIRST' and promo['usedCount'] == 0
+    from homepage import verify_homepage
+    verify_homepage(call, admin, buyer, promo)
     admin(path, 'POST', dict(fields, code='FiRsT'), 409)
     item = path+'/'+str(promo['id'])
     assert admin(path)['total'] >= 1

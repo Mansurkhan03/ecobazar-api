@@ -191,6 +191,23 @@ paths:
       responses:
         "200": {"description": "ContentPage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ContentPage"}}}}
         "422": *requestError
+  /homepage:
+    get:
+      responses:
+        "200": &homePage {"description": "HomePage", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HomePage"}}}}
+  /admin/homepage:
+    get:
+      responses:
+        "200": *homePage
+    post:
+      responses:
+        "201": &homeEntry {"description": "HomeEntry", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HomeEntry"}}}}
+        "422": *requestError
+  /admin/homepage/{id}:
+    put:
+      responses:
+        "200": *homeEntry
+        "422": *requestError
   /admin/promo-codes:
     get:
       responses:
@@ -678,11 +695,44 @@ components:
       properties:
         total: {"type": "integer"}
         items: {"type": "array", "items": {"$ref": "#/components/schemas/AdminProduct"}}
+    HomePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/HomeEntry"}}
+    HomeEntry:
+      type: object
+      required: [id, kind, title, body, image, target, rating, position]
+      properties:
+        id: {type: integer}
+        kind: {type: string, enum: [hero, side, season, campaign, news, testimonial]}
+        title: {type: string}
+        body: {type: string}
+        image: {type: string}
+        target: {type: string}
+        rating: {type: integer}
+        position: {type: integer}
+        published: {type: boolean}
+        promoId: {type: [integer, "null"]}
+        promo:
+          type: object
+          required: [code, type, value, currency, minimum, cap, expiresAt, perCustomer]
+          properties:
+            code: {type: string}
+            type: {type: string}
+            value: {type: integer}
+            currency: {type: string}
+            minimum: {type: integer}
+            cap: {type: integer}
+            expiresAt: {type: integer}
+            perCustomer: {type: integer}
     CatalogPage:
       type: object
       required: ["total", "items"]
       properties:
         total: {"type": "integer"}
+        categoryCounts: {"type": "object", "additionalProperties": {"type": "integer"}}
+        priceCeiling: {"type": "integer"}
         items: {"type": "array", "items": {"$ref": "#/components/schemas/Product"}}
     ReturnPage:
       type: object

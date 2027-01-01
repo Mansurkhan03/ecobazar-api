@@ -27,6 +27,7 @@ use function array_unique;
 use function array_values;
 use function count;
 use function get_object_vars;
+use function in_array;
 use function max;
 use function mb_strtolower;
 use function min;
@@ -238,6 +239,17 @@ final readonly class Catalog
 
         $stock = $request->query->getString('inStock', '0');
 
+        $rating = $request->query->getString('minRating');
+        $facets = $request->query->getString('facets', '0');
+
+        if ($request->query->has('minRating') && !preg_match('/^[1-5]$/D', $rating)) {
+            Input::reject('minRating');
+        }
+
+        if (!in_array($facets, ['0', '1'], true)) {
+            Input::reject('facets');
+        }
+
         if ($stock !== '0' && $stock !== '1') {
             Input::reject('inStock');
         }
@@ -258,8 +270,34 @@ final readonly class Catalog
         }
 
         $offer .= ' ORDER BY v.is_default DESC, v.sort_order, v.id LIMIT 1';
-        $conditions = ' FROM shop_product p JOIN shop_category c ON c.id = p.category_id WHERE p.published = 1 AND c.visible = 1 AND p.currency = ?';
+        $source = ' FROM shop_product p JOIN shop_category c ON c.id = p.category_id';
+        $visible = ' WHERE p.published = 1 AND c.visible = 1 AND p.currency = ?';
+        $conditions = $source . $visible;
         $parameters = [$this->currency()];
+
+        $result = new stdClass();
+
+        if ($facets === '1') {
+            // Global bounds stay stable as the user changes filters or pages.
+            $stats = $this->database->fetchAllAssociative(
+                'SELECT c.name, COUNT(DISTINCT p.id) AS products, MAX(v.price) AS ceiling' . $source
+                . ' LEFT JOIN shop_product_variant v ON v.product_id = p.id AND v.is_active = 1 AND v.stock_quantity > 0'
+                . $visible . ' GROUP BY c.name',
+                $parameters,
+            );
+            $result->categoryCounts = new stdClass();
+            $result->priceCeiling = 0;
+
+            foreach ($stats as $row) {
+                $result->categoryCounts->{$row['name']} = (int) $row['products'];
+                $result->priceCeiling = max($result->priceCeiling, (int) $row['ceiling']);
+            }
+        }
+
+        if ($rating !== '') {
+            $conditions .= " AND (SELECT AVG(r.rating) FROM shop_review r WHERE r.product_id = p.id AND r.status = 'approved') >= ?";
+            $parameters[] = (int) $rating;
+        }
 
         if ($stock === '1' || $bounds !== []) {
             $conditions .= ' AND (' . $offer . ') IS NOT NULL';
@@ -276,7 +314,6 @@ final readonly class Catalog
             $parameters[] = $category;
         }
 
-        $result = new stdClass();
         $result->total = (int) $this->database->fetchOne('SELECT COUNT(*)' . $conditions, $parameters);
         $select = 'SELECT p.id, c.name AS category';
         $order = 'p.id';

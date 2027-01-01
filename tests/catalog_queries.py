@@ -50,5 +50,9 @@ def verify_catalog_queries(call, compose):
             assert [r['comment'] for r in row['reviews']] == ([f'Rating {n}', 'Great'] if n == 1 else [f'Rating {n}'])
         assert page['items'][-1] == call('/products/90001')
     assert call(path + '&page=2') == {'items': [], 'total': 12}
+    filtered = call(path + '&minRating=4&facets=1')
+    assert filtered['total'] == 12 and filtered['categoryCounts']['Group1'] == 1
+    assert filtered['priceCeiling'] >= 199
+    assert call(path + '&minRating=5')['total'] == 0
     # The database health check can add two SELECTs during a sample.
     assert counts[1] <= counts[0] + 2 and counts[1] <= 9, counts

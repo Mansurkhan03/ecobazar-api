@@ -83,6 +83,6 @@ def verify_catalog_offers(call, admin, category):
     assert call(filtered + '&category=Missing&minPrice=300')['total'] == 0
     assert call(filtered + '&maxPrice=400')['items'][0]['id'] == pid
     assert call(filtered + '&minPrice=500')['total'] == 1
-    for invalid in ['minPrice=-1', 'maxPrice=1.5', 'minPrice=400&maxPrice=300', 'inStock=no']:
+    for invalid in ['minPrice=-1', 'maxPrice=1.5', 'minPrice=400&maxPrice=300', 'inStock=no', 'minRating=6', 'facets=2']:
         call('/products?' + invalid, expected=422)
     print('Verified public variant price, stable pagination and sold-out ordering.')

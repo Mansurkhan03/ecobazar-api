@@ -99,6 +99,8 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
                 $parameters[] = new Parameter($field, 'query', description: 'Inclusive bound in minor units on an available active pack.', schema: ['type' => 'integer', 'minimum' => 0, 'maximum' => 2147483647]);
             }
 
+            $parameters[] = new Parameter('minRating', 'query', description: 'Minimum average approved rating.', schema: ['type' => 'integer', 'minimum' => 1, 'maximum' => 5]);
+            $parameters[] = new Parameter('facets', 'query', description: 'Include global category counts and available price ceiling in minor units.', schema: ['type' => 'integer', 'enum' => [0, 1]]);
             $parameters[] = new Parameter('inStock', 'query', schema: ['type' => 'integer', 'enum' => [0, 1]]);
             $parameters[] = new Parameter('sort', 'query', schema: ['type' => 'string', 'enum' => ['price']]);
             $parameters[] = new Parameter('page', 'query', schema: ['type' => 'integer', 'minimum' => 1]);
@@ -160,8 +162,8 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
                 'roles', 'topics' => ['type' => 'array','items' => ['type' => 'string']],
                 'params' => ['type' => 'object'],
                 'items', 'variants' => ['type' => 'array', 'items' => ['type' => 'object']],
-                'discountValue', 'expectedTotal' => ['type' => 'integer'],
-                'deliveryZoneId', 'maxDiscountAmount', 'minCartTotal', 'startsAt', 'expiresAt', 'usageLimit', 'perCustomerLimit' => ['type' => 'integer', 'nullable' => true],
+                'position', 'discountValue', 'expectedTotal' => ['type' => 'integer'],
+                'promoId', 'deliveryZoneId', 'maxDiscountAmount', 'minCartTotal', 'startsAt', 'expiresAt', 'usageLimit', 'perCustomerLimit' => ['type' => 'integer', 'nullable' => true],
                 'variantId', 'stockQuantity', 'sortOrder', 'lowStockThreshold', 'quantityDelta', 'expectedQuantity', 'amount', 'returnId', 'rating', 'quantity', 'delivery', 'quoteId', 'version', 'categoryId', 'price', 'stock', 'fee' => ['type' => 'integer'],
                 'isActive', 'visible', 'published', 'enabled' => ['type' => 'boolean'],
                 'file' => ['type' => 'string', 'format' => $fields === ['file'] ? 'binary' : 'byte'],

@@ -67,3 +67,6 @@
 /telemetry: {post: [kind, client]}
 /admin/monitoring: {get: []}
 /admin/monitoring/control: {post: []}
+/homepage: {get: []}
+/admin/homepage: {get: [], post: [kind, title, body, image, target, position, published, promoId, rating]}
+'/admin/homepage/{id}': {put: [kind, title, body, image, target, position, published, promoId, rating], delete: []}
