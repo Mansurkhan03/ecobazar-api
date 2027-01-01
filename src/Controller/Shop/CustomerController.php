@@ -120,8 +120,12 @@ final class CustomerController extends AbstractController
     }
 
     #[Route('/categories', methods: ['GET'])]
-    public function listCategories(Catalog $catalog): JsonResponse
+    public function listCategories(Catalog $catalog, Request $request): JsonResponse
     {
+        if ($request->query->getString('view') === 'cards') {
+            return new JsonResponse($catalog->categoryCards($request));
+        }
+
         return new JsonResponse($catalog->categories());
     }
 

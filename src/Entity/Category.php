@@ -21,6 +21,18 @@ class Category
     #[ORM\Column(type: 'boolean')]
     public bool $visible = false;
 
+    #[ORM\Column(nullable: true)]
+    public ?int $imageId = null;
+
+    #[ORM\Column(length: 128, unique: true, nullable: true)]
+    public ?string $slug = null;
+
+    #[ORM\Column]
+    public int $sortOrder = 0;
+
+    #[ORM\Column]
+    public bool $isFeatured = true;
+
     public function getId(): ?int
     {
         return $this->id;

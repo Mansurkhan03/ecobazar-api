@@ -14,11 +14,14 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
+use function array_column;
 use function array_map;
 use function in_array;
 use function is_string;
 use function preg_match;
+use function str_starts_with;
 use function strlen;
+use function substr;
 use function time;
 
 final class HomeController extends AbstractController
@@ -28,7 +31,7 @@ final class HomeController extends AbstractController
     }
 
     #[Route('/homepage', methods: ['GET'])]
-    public function storefront(): JsonResponse
+    public function storefront(Request $request): JsonResponse
     {
         $now = time();
         $rows = $this->db->fetchAllAssociative('SELECT h.*, p.code, p.discount_type, p.discount_value,
@@ -40,10 +43,11 @@ final class HomeController extends AbstractController
                 AND (p.usage_limit IS NULL OR p.used_count < p.usage_limit)))
             ORDER BY h.position, h.id', [$this->catalog->currency(), $now, $now]);
 
+        $images = $this->catalog->images(array_column($rows, 'image_id'), $request);
         $items = [];
 
         foreach ($rows as $row) {
-            $item = $this->view($row);
+            $item = $this->view($row, $images);
 
             if ($row['code'] !== null) {
                 // The checkout promotion is authoritative, including after a code is edited.
@@ -68,11 +72,12 @@ final class HomeController extends AbstractController
     {
         if ($request->isMethod('POST')) {
             $this->db->insert('shop_home_entry', $this->fields($request));
-            return new JsonResponse($this->view($this->find((int) $this->db->lastInsertId())), 201);
+            return new JsonResponse($this->single((int) $this->db->lastInsertId(), $request), 201);
         }
 
         $rows = $this->db->fetchAllAssociative('SELECT * FROM shop_home_entry ORDER BY position, id');
-        return new JsonResponse(['items' => array_map($this->view(...), $rows)]);
+        $images = $this->catalog->images(array_column($rows, 'image_id'), $request);
+        return new JsonResponse(['items' => array_map(fn ($row) => $this->view($row, $images), $rows)]);
     }
 
     #[IsGranted('shop.administration')]
@@ -87,7 +92,7 @@ final class HomeController extends AbstractController
         }
 
         $this->db->update('shop_home_entry', $this->fields($request), ['id' => $id]);
-        return new JsonResponse($this->view($this->find($id)));
+        return new JsonResponse($this->single($id, $request));
     }
 
     private function find(int $id): array
@@ -95,11 +100,18 @@ final class HomeController extends AbstractController
         return $this->db->fetchAssociative('SELECT * FROM shop_home_entry WHERE id = ?', [$id]) ?: throw new NotFoundHttpException();
     }
 
-    private function view(array $row): array
+    private function single(int $id, Request $request): array
+    {
+        $row = $this->find($id);
+        return $this->view($row, $this->catalog->images([$row['image_id']], $request));
+    }
+
+    private function view(array $row, array $images): array
     {
         return [
             'id' => (int) $row['id'], 'kind' => $row['kind'], 'title' => $row['title'],
-            'body' => $row['body'], 'image' => $row['image'], 'target' => $row['target'],
+            'media' => $images[$row['image_id']] ?? null,
+            'body' => $row['body'], 'image' => $images[$row['image_id']]->url ?? $row['image'], 'target' => $row['target'],
             'position' => (int) $row['position'], 'rating' => (int) $row['rating'],
             'published' => (bool) $row['published'],
             'promoId' => $row['promo_id'] === null ? null : (int) $row['promo_id'],
@@ -108,7 +120,7 @@ final class HomeController extends AbstractController
 
     private function fields(Request $request): array
     {
-        $input = Input::read($request, 'kind', 'title', 'body', 'image', 'target', 'position', 'published', 'promoId', 'rating');
+        $input = Input::read($request, 'kind', 'title', 'body', 'image', 'imageId', 'target', 'position', 'published', 'promoId', 'rating');
         $kind = $input->kind ?? '';
         $discount = in_array($kind, ['hero', 'side', 'season'], true);
 
@@ -130,16 +142,32 @@ final class HomeController extends AbstractController
         if ($target !== '' && !preg_match('~^/(?:shop|product/[0-9]+|info/[a-z0-9-]+)(?:\?[a-zA-Z0-9%&=+._-]+)?$~D', $target)) {
             Input::reject('target');
         }
-        $image = $input->image ?? '';
+        $imageId = $input->imageId ?? null;
+
+        if ($imageId !== null && !$this->db->fetchOne('SELECT id FROM shop_media WHERE id = ?', [Input::number($imageId, 'imageId', 1)])) {
+            Input::reject('imageId');
+        }
+        $image = $imageId === null ? ($input->image ?? '') : '';
 
         if (!is_string($image) || strlen($image) > 512 || ($image !== '' && !preg_match('~^(?:/(?:home|shopery|uploads)/|https://[a-zA-Z0-9.-]+/)[a-zA-Z0-9/_-]+\.(?:webp|avif|jpe?g|png)$~iD', $image))) {
             Input::reject('image');
         }
         $body = $input->body ?? '';
+
+        if (str_starts_with($image, '/uploads/')) {
+            $id = $this->db->fetchOne('SELECT id FROM shop_media WHERE BINARY filename = ?', [substr($image, 9)]);
+
+            if (!$id) {
+                Input::reject('image');
+            }
+            $imageId = (int) $id;
+            $image = '';
+        }
+
         return [
             'kind' => $kind, 'title' => Input::text($input->title ?? null, 'title'),
             'body' => $body === '' && $kind !== 'testimonial' ? '' : Input::text($body, 'body', $kind === 'news' ? 10000 : 500),
-            'image' => $image, 'target' => $target, 'promo_id' => $promo,
+            'image_id' => $imageId, 'image' => $image, 'target' => $target, 'promo_id' => $promo,
             'rating' => Input::number($input->rating ?? 5, 'rating', 1, 5),
             'position' => Input::number($input->position ?? 0, 'position'),
             'published' => (int) $published,

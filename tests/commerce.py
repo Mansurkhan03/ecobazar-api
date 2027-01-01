@@ -44,7 +44,7 @@ def call(path, method='GET', data=None, token=None, expected=200, extra=None, cl
     statuses = expected if isinstance(expected, tuple) else (expected,)
     assert result.status in statuses, (method, path, result.status, raw[:240])
     body = json.loads(raw) if raw and raw != b'null' else None
-    if contracts is not None and path.startswith(('/homepage', '/checkout/quote', '/orders', '/products', '/admin/')):
+    if contracts is not None and path.startswith(('/categories', '/homepage', '/checkout/quote', '/orders', '/products', '/admin/')):
         route = re.sub(r'/[0-9]+(?=/|$)', '/{id}', urlparse(path).path)
         contracts.append([route, method.lower(), result.status, body])
     return body
@@ -140,6 +140,8 @@ for fmt in ['avif','webp']:
             assert response.headers['Content-Type']=='image/'+fmt
             assert len(response.read())>10
 admin('/products/'+str(pid),'PATCH',{'imageIds':[media['id']]})
+from category_media import verify_category_media
+verify_category_media(admin, call, compose, category, responsive, pid)
 print('Verified legacy URL, AVIF and WebP upload variants and MIME types.')
 delivery=admin('/delivery','POST',{'name':'Courier '+tag,'fee':3500,'currency':'UZS','serviceArea':'*','enabled':True},201)
 guest=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))

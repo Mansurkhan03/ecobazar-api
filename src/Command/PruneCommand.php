@@ -17,6 +17,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function array_map;
 use function array_push;
 use function in_array;
 use function is_file;
@@ -49,7 +50,8 @@ final class PruneCommand extends Command
             $this->db->executeStatement('DELETE FROM shop_recovery WHERE expires < ?', [time()]);
             $this->db->executeStatement('DELETE FROM shop_quote WHERE expires < ? AND NOT EXISTS (SELECT 1 FROM shop_purchase p WHERE p.quote_id = shop_quote.id)', [time()]);
             $this->releaseExpiredOrders();
-            $used = [];
+            $used = array_map('intval', $this->db->fetchFirstColumn('SELECT image_id FROM shop_category WHERE image_id IS NOT NULL
+                UNION SELECT image_id FROM shop_home_entry WHERE image_id IS NOT NULL'));
 
             foreach ($this->rows->list(Product::class) as $product) {
                 array_push($used, ...$product->imageIds);

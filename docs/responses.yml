@@ -166,6 +166,14 @@ paths:
         "422": *requestError
         "409": *requestError
         "404": *requestError
+  /categories:
+    get:
+      responses:
+        "200":
+          description: Names or category cards when view=cards
+          content:
+            application/json:
+              schema: {type: array, items: {anyOf: [{type: string}, {$ref: "#/components/schemas/Category"}]}}
   /admin/categories:
     get:
       responses:
@@ -612,6 +620,7 @@ components:
       properties:
         id: {"type": "integer"}
         url: {"type": "string"}
+        sources: {type: object, properties: {webp: {type: string}, avif: {type: string}}}
     Category:
       type: object
       required: ["id", "name", "visible"]
@@ -619,6 +628,11 @@ components:
         id: {"type": "integer"}
         name: {"type": "string"}
         visible: {"type": "boolean"}
+        imageId: {type: [integer, "null"]}
+        image: {anyOf: [{$ref: "#/components/schemas/Media"}, {type: "null"}]}
+        slug: {type: [string, "null"]}
+        isFeatured: {type: boolean}
+        sortOrder: {type: integer}
     ReviewSummary:
       type: object
       required: ["author", "rating", "comment"]
@@ -646,6 +660,7 @@ components:
           required: ["category", "images", "reviews", "rating"]
           properties:
             category: {"type": "string"}
+            categoryId: {"type": "integer"}
             images: {"type": "array", "items": {"type": "string"}}
             imageSources:
               type: array
@@ -709,6 +724,7 @@ components:
         title: {type: string}
         body: {type: string}
         image: {type: string}
+        media: {anyOf: [{$ref: "#/components/schemas/Media"}, {type: "null"}]}
         target: {type: string}
         rating: {type: integer}
         position: {type: integer}

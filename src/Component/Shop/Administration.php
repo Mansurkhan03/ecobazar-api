@@ -13,6 +13,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 use function array_column;
+use function array_filter;
 use function array_map;
 use function array_merge;
 use function array_unique;
@@ -59,6 +60,11 @@ final readonly class Administration
         if ($row instanceof Product) {
             $view->variants = $variants ?? $this->inventory->listVariants($row->id);
             $view->images = array_map(fn ($id) => $this->catalog->image($id, $request), $row->imageIds);
+        }
+
+        if ($row instanceof Category) {
+            $view->image = $row->imageId ? $this->catalog->image($row->imageId, $request) : null;
+            $view->slug ??= 'category-'.$row->id;
         }
 
         if ($row instanceof Review) {
@@ -134,6 +140,12 @@ final readonly class Administration
             if ($ids !== []) {
                 $this->em->getRepository(Media::class)->findBy(['id' => array_unique($ids)]);
             }
+        } elseif ($resource === 'categories') {
+            $ids = array_filter(array_column($rows, 'imageId'));
+
+            if ($ids) {
+                $this->em->getRepository(Media::class)->findBy(['id' => array_unique($ids)]);
+            }
         } elseif ($resource === 'reviews') {
             $this->em->getRepository(Product::class)->findBy(['id' => array_column($rows, 'productId')]);
         }
@@ -145,7 +157,7 @@ final readonly class Administration
     {
         $fields = match ($resource) {
             'products' => ['name','categoryId','description','price','currency','stock','unit','published','imageIds'],
-            'categories' => ['name','visible'],
+            'categories' => ['name','visible','slug','sortOrder','isFeatured','imageId'],
             'delivery' => ['name','fee','currency','deliveryZoneId','enabled'],
             'delivery-zones' => ['name','code','sortOrder','isActive'],
             'content' => ['slug','title','body','published'],
@@ -177,7 +189,26 @@ final readonly class Administration
         };
 
         foreach ($fields as $field) {
-            if (!property_exists($input, $field) && ($request->isMethod('PATCH') || $field === 'imageIds')) {
+            if (!property_exists($input, $field) && ($request->isMethod('PATCH') || $field === 'imageIds' || ($row instanceof Category && !in_array($field, ['name','visible'], true)))) {
+                continue;
+            }
+
+            if ($row instanceof Category && $field === 'slug') {
+                $slug = $input->slug === '' ? null : Input::text($input->slug, 'slug', 128);
+
+                if ($slug !== null && (!preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $slug) || (preg_match('/^category-[0-9]+$/D', $slug) && $slug !== 'category-'.$row->id))) {
+                    Input::reject('slug');
+                }
+                $row->slug = $slug;
+                continue;
+            }
+
+            if ($field === 'imageId') {
+                $row->imageId = $input->imageId === null ? null : Input::number($input->imageId, 'imageId', 1);
+
+                if ($row->imageId && !$this->rows->find(Media::class, $row->imageId)) {
+                    Input::reject('imageId');
+                }
                 continue;
             }
 
@@ -249,7 +280,7 @@ final readonly class Administration
             return $value;
         }
 
-        if (in_array($field, ['published','enabled','visible','isActive'], true)) {
+        if (in_array($field, ['published','enabled','visible','isActive','isFeatured'], true)) {
             return Input::flag($value, $field);
         }
 

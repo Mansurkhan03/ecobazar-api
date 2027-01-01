@@ -33,6 +33,7 @@ use function mb_strtolower;
 use function min;
 use function preg_match;
 use function trim;
+use function usort;
 
 final readonly class Catalog
 {
@@ -82,6 +83,19 @@ final readonly class Catalog
     public function categories(): array
     {
         return array_map(fn ($c) => $c->name, $this->rows->list(Category::class, 'visible', true));
+    }
+
+    public function categoryCards(Request $request): array
+    {
+        $categories = $this->rows->list(Category::class, 'visible', true);
+        usort($categories, static fn ($a, $b) => [$a->sortOrder, $a->id] <=> [$b->sortOrder, $b->id]);
+        $images = $this->images(array_column($categories, 'imageId'), $request);
+
+        return array_map(static fn ($row) => (object) [
+            ...get_object_vars($row),
+            'slug' => $row->slug ?? 'category-'.$row->id,
+            'image' => $images[$row->imageId] ?? null,
+        ], $categories);
     }
 
     public function isPublic(Product $product): bool
@@ -156,7 +170,7 @@ final readonly class Catalog
     private function view(Product $product, string $category, array $images, array $variants, array $reviews): object
     {
         $result = (object) get_object_vars($product);
-        unset($result->imageIds, $result->categoryId);
+        unset($result->imageIds);
         $result->variants = $variants;
 
         $offer = $result->variants[0] ?? null;
@@ -198,10 +212,32 @@ final readonly class Catalog
 
     public function image(int $id, Request $request): object
     {
-        $media = $this->rows->get(Media::class, $id);
+        return $this->mediaView($this->rows->get(Media::class, $id), $request);
+    }
+
+    public function images(array $ids, Request $request): array
+    {
+        $ids = array_unique(array_filter($ids));
+        $images = [];
+
+        if ($ids !== []) {
+            foreach ($this->rows->matching(Media::class, ['id' => $ids]) as $media) {
+                $images[$media->id] = $this->mediaView($media, $request);
+            }
+        }
+        return $images;
+    }
+
+    private function mediaView(Media $media, Request $request): object
+    {
         $result = new stdClass();
         $result->id = $media->id;
         $result->url = $this->imageUrl($media, $request);
+        $sources = ResponsiveImages::sources($this->parameters->getString('shop.media').'/'.$media->filename, $result->url);
+
+        if ($sources) {
+            $result->sources = $sources;
+        }
         return $result;
     }
 
@@ -309,7 +345,15 @@ final readonly class Catalog
             $parameters[] = $term;
         }
 
-        if ($category !== '') {
+        if ($request->query->has('categoryId')) {
+            $value = $request->query->getString('categoryId');
+
+            if (!preg_match('/^[1-9][0-9]{0,9}$/D', $value)) {
+                Input::reject('categoryId');
+            }
+            $conditions .= ' AND c.id = ?';
+            $parameters[] = Input::number((int) $value, 'categoryId', 1, 2147483647);
+        } elseif ($category !== '') {
             $conditions .= ' AND c.name = ?';
             $parameters[] = $category;
         }
