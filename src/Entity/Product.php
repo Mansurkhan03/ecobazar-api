@@ -32,6 +32,9 @@ class Product
     #[ORM\Column(type: 'integer')]
     public int $categoryId = 0;
 
+    #[ORM\Column(type: 'string')]
+    public string $tags = '';
+
     #[ORM\Column(type: 'text')]
     public string $description = '';
 

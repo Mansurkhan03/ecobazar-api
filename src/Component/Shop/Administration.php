@@ -18,8 +18,10 @@ use function array_map;
 use function array_merge;
 use function array_unique;
 use function count;
+use function explode;
 use function filter_var;
 use function get_object_vars;
+use function implode;
 use function in_array;
 use function is_array;
 use function max;
@@ -156,7 +158,7 @@ final readonly class Administration
     public function write(string $resource, Request $request, ?int $id): object
     {
         $fields = match ($resource) {
-            'products' => ['name','categoryId','description','price','currency','stock','unit','published','imageIds'],
+            'products' => ['name','categoryId','description','price','currency','stock','unit','published','imageIds','tags'],
             'categories' => ['name','visible','slug','sortOrder','isFeatured','imageId'],
             'delivery' => ['name','fee','currency','deliveryZoneId','enabled'],
             'delivery-zones' => ['name','code','sortOrder','isActive'],
@@ -189,7 +191,7 @@ final readonly class Administration
         };
 
         foreach ($fields as $field) {
-            if (!property_exists($input, $field) && ($request->isMethod('PATCH') || $field === 'imageIds' || ($row instanceof Category && !in_array($field, ['name','visible'], true)))) {
+            if (!property_exists($input, $field) && ($request->isMethod('PATCH') || in_array($field, ['imageIds','tags'], true) || ($row instanceof Category && !in_array($field, ['name','visible'], true)))) {
                 continue;
             }
 
@@ -260,6 +262,18 @@ final readonly class Administration
 
     private function validate(string $field, mixed $value): mixed
     {
+        if ($field === 'tags') {
+            if ($value === '') {
+                return '';
+            }
+            $tags = array_unique(array_filter(array_map('trim', explode(',', mb_strtolower(Input::text($value, 'tags')))), 'strlen'));
+
+            if (count($tags) > 20) {
+                Input::reject('tags');
+            }
+            return implode(',', $tags);
+        }
+
         if ($field === 'paymentMethods' || $field === 'imageIds') {
             if (!is_array($value) || count($value) > 24) {
                 Input::reject($field);

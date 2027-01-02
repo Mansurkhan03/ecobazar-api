@@ -47,7 +47,13 @@ def verify_category_media(admin, call, compose, category, image, pid):
     entry = '/homepage/' + str(post['id'])
     legacy = admin(entry, 'PUT', dict(kind='news', title='Test', image=urlparse(saved['image']).path))
     assert legacy['media']['id'] == image['id']
+    admin(entry, 'PUT', dict(kind='news', title='Mobile only', mobileImageId=image['id']))
+    prune()
+    assert admin('/media')['items'][0]['id'] == image['id']
+    admin('/media/'+str(image['id']), 'PATCH', dict(inLibrary=True))
     admin(entry, 'DELETE', expected=204)
+    prune()
+    assert admin('/media')['items'][0]['inLibrary']
     admin(path, 'PATCH', dict(visible=False))
     assert all(c['id'] != cid for c in call('/categories?view=cards'))
     admin(path, 'PATCH', dict(visible=True))

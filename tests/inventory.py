@@ -85,4 +85,15 @@ def verify_catalog_offers(call, admin, category):
     assert call(filtered + '&minPrice=500')['total'] == 1
     for invalid in ['minPrice=-1', 'maxPrice=1.5', 'minPrice=400&maxPrice=300', 'inStock=no', 'minRating=6', 'facets=2']:
         call('/products?' + invalid, expected=422)
+    latest = create('Newest', 1, 2)
+    sections = call('/homepage')['sections']
+    assert sections['new'][0]['id'] == latest
+    assert sections['affordable'][0]['price'] == 1
+    assert latest in [p['id'] for p in sections['affordable']]
+    assert all(p['stock'] > 0 and p['id'] != sold for p in sections['affordable'])
+    admin('/products/'+str(pid), 'PATCH', dict(tags=' Seasonal, Red,red'))
+    admin('/products/'+str(latest), 'PATCH', dict(tags='red'))
+    related = call('/products?relatedTo='+str(pid))['items']
+    assert related[0]['id']==latest and len(related)==4
+    assert all(p['id'] not in (pid,sold) for p in related)
     print('Verified public variant price, stable pagination and sold-out ordering.')

@@ -159,7 +159,17 @@ paths:
         "422": *requestError
         "409": *requestError
         "404": *requestError
+  "/admin/media/{id}":
+    patch:
+      responses:
+        "200": {"description": "Media", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Media"}}}}
+        "422": *requestError
+        "404": *requestError
   "/admin/media":
+    get:
+      responses:
+        "200": {description: Library, content: {application/json: {schema: {type: object, required: [items,total], properties: {items: {type: array, items: {$ref: "#/components/schemas/Media"}}, total: {type: integer}}}}}}
+        "422": *requestError
     post:
       responses:
         "201": {"description": "Media", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Media"}}}}
@@ -620,6 +630,7 @@ components:
       properties:
         id: {"type": "integer"}
         url: {"type": "string"}
+        inLibrary: {type: boolean}
         sources: {type: object, properties: {webp: {type: string}, avif: {type: string}}}
     Category:
       type: object
@@ -647,6 +658,7 @@ components:
         id: {"type": "integer"}
         name: {"type": "string"}
         description: {"type": "string"}
+        tags: {type: string}
         price: {"type": "integer"}
         currency: {"type": "string"}
         stock: {"type": "integer"}
@@ -715,12 +727,33 @@ components:
       required: [items]
       properties:
         items: {type: array, items: {$ref: "#/components/schemas/HomeEntry"}}
+        storefrontUrl: {type: string}
+        serverTime: {type: integer}
+        nextChange: {type: [integer, "null"]}
+        curatedCategories: {type: boolean}
+        sections:
+          type: object
+          additionalProperties: {type: array, items: {$ref: "#/components/schemas/Product"}}
     HomeEntry:
       type: object
       required: [id, kind, title, body, image, target, rating, position]
       properties:
         id: {type: integer}
-        kind: {type: string, enum: [hero, side, season, campaign, news, testimonial]}
+        kind: {type: string, enum: [hero, side, season, campaign, news, testimonial, slide, banner, seasonal, gallery, category, featured, deal]}
+        mobileMedia: {anyOf: [{$ref: "#/components/schemas/Media"}, {type: "null"}]}
+        productId: {type: [integer, "null"]}
+        categoryId: {type: [integer, "null"]}
+        startsAt: {type: [integer, "null"]}
+        endsAt: {type: [integer, "null"]}
+        buttonText: {type: string}
+        translations:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              title: {type: string}
+              body: {type: string}
+              buttonText: {type: string}
         title: {type: string}
         body: {type: string}
         image: {type: string}

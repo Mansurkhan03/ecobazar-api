@@ -11,11 +11,14 @@ use App\Component\ReturnRequest\Returns;
 use App\Component\Shop\{Administration, Analytics, Catalog, Input, Orders, Records};
 use App\Controller\Base\AbstractController;
 use App\Entity\{Category, Purchase, Review};
+use App\Entity\Media;
+use Doctrine\DBAL\Connection;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
+use function array_map;
 use function gmdate;
 use function in_array;
 use function time;
@@ -35,6 +38,26 @@ final class AdminController extends AbstractController
     public function listOptions(Records $rows): JsonResponse
     {
         return new JsonResponse($rows->list(Category::class));
+    }
+
+    #[Route('/media', methods: ['GET'])]
+    #[IsGranted('shop.catalog')]
+    public function library(Request $request, Catalog $catalog, Connection $db): JsonResponse
+    {
+        $page = Input::number($request->query->getInt('page', 1), 'page', 1, 10000000);
+        $ids = $db->fetchFirstColumn('SELECT id FROM shop_media ORDER BY id DESC LIMIT 24 OFFSET '.(($page - 1) * 24));
+        $images = $catalog->images($ids, $request);
+        return new JsonResponse(['items' => array_map(static fn ($id) => $images[$id], $ids),'total' => (int)$db->fetchOne('SELECT COUNT(*) FROM shop_media')]);
+    }
+
+    #[Route('/media/{id<\d+>}', methods:['PATCH'])]
+    #[IsGranted('shop.catalog')]
+    public function retain(int $id, Request $request, Records $rows, Catalog $catalog): JsonResponse
+    {
+        $media = $rows->get(Media::class, $id);
+        $media->inLibrary = Input::flag(Input::read($request, 'inLibrary')->inLibrary ?? null, 'inLibrary');
+        $rows->save($media);
+        return new JsonResponse($catalog->image($id, $request));
     }
 
     #[Route('/media', methods: ['POST'])]

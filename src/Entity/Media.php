@@ -21,6 +21,9 @@ class Media
     #[ORM\Column(type: 'integer')]
     public int $created = 0;
 
+    #[ORM\Column]
+    public bool $inLibrary = false;
+
     public function getId(): ?int
     {
         return $this->id;

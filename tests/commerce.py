@@ -254,6 +254,8 @@ for action in ['pack','ship','deliver']:
 assert order['paymentStatus']=='paid'
 metrics=admin('/analytics')
 assert metrics['revenue']==47500 and metrics['orders']==1 and metrics['units']==2
+home_sections = call('/homepage')['sections']
+assert home_sections['popular'][0]['id']==pid and home_sections['rated'][0]['id']==pid
 if os.environ.get('SHOP_TEST_CLIENTS') == '1':
     cart_product = admin('/products', 'POST', dict(name='Cart sync '+tag, categoryId=category['id'],
                          description='Guest cart', currency='UZS', price=12000, stock=10, unit='kg', published=True), 201)

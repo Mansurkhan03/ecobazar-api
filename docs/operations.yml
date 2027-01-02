@@ -24,12 +24,13 @@
 '/content/{slug}': {get: []}
 /admin/analytics: {get: []}
 /admin/category-options: {get: []}
-/admin/media: {post: [file]}
+/admin/media: {get: [], post: [file]}
+'/admin/media/{id}': {patch: [inLibrary]}
 /admin/settings: {get: [], patch: [storeName, contactEmail, contactPhone, storeAddress, currency, paymentMethods]}
 /admin/categories: {get: [], post: [name, visible, slug, sortOrder, isFeatured, imageId]}
 '/admin/categories/{id}': {get: [], patch: [name, visible, slug, sortOrder, isFeatured, imageId], delete: []}
-/admin/products: {get: [], post: [name, categoryId, description, price, currency, stock, unit, published, imageIds, variants]}
-'/admin/products/{id}': {get: [], patch: [name, categoryId, description, price, currency, stock, unit, published, imageIds, variants]}
+/admin/products: {get: [], post: [name, categoryId, description, price, currency, stock, unit, published, imageIds, tags, variants]}
+'/admin/products/{id}': {get: [], patch: [name, categoryId, description, price, currency, stock, unit, published, imageIds, tags, variants]}
 /admin/orders: {get: []}
 '/admin/orders/{id}': {get: []}
 '/admin/orders/{id}/transitions': {post: [transition, version, carrier, trackingNumber, trackingUrl]}
@@ -68,5 +69,5 @@
 /admin/monitoring: {get: []}
 /admin/monitoring/control: {post: []}
 /homepage: {get: []}
-/admin/homepage: {get: [], post: [kind, title, body, image, imageId, target, position, published, promoId, rating]}
-'/admin/homepage/{id}': {put: [kind, title, body, image, imageId, target, position, published, promoId, rating], delete: []}
+/admin/homepage: {get: [], post: [kind, title, body, image, imageId, target, position, published, promoId, rating, buttonText, translations, mobileImageId, startsAt, endsAt, productId, categoryId]}
+'/admin/homepage/{id}': {put: [kind, title, body, image, imageId, target, position, published, promoId, rating, buttonText, translations, mobileImageId, startsAt, endsAt, productId, categoryId], delete: []}

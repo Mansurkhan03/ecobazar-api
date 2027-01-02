@@ -13,7 +13,9 @@ use App\Entity\Media;
 use App\Entity\Product;
 use App\Entity\Review;
 use App\Entity\StoreSettings;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use stdClass;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -26,12 +28,14 @@ use function array_merge;
 use function array_unique;
 use function array_values;
 use function count;
+use function explode;
 use function get_object_vars;
 use function in_array;
 use function max;
 use function mb_strtolower;
 use function min;
 use function preg_match;
+use function str_starts_with;
 use function trim;
 use function usort;
 
@@ -232,6 +236,10 @@ final readonly class Catalog
     {
         $result = new stdClass();
         $result->id = $media->id;
+
+        if (str_starts_with($request->getPathInfo(), '/api/admin/')) {
+            $result->inLibrary = $media->inLibrary;
+        }
         $result->url = $this->imageUrl($media, $request);
         $sources = ResponsiveImages::sources($this->parameters->getString('shop.media').'/'.$media->filename, $result->url);
 
@@ -262,8 +270,60 @@ final readonly class Catalog
         return Input::number((int) $raw, $field, 0, 2147483647);
     }
 
+    public function selected(array $ids, Request $request): array
+    {
+        if (!$ids) {
+            return [];
+        }
+        $categories = array_column($this->database->fetchAllAssociative(
+            'SELECT p.id,c.name FROM shop_product p JOIN shop_category c ON c.id=p.category_id
+             WHERE p.id IN (?) AND p.published=1 AND c.visible=1 AND p.currency=?
+             AND EXISTS (SELECT 1 FROM shop_product_variant v WHERE v.product_id=p.id AND v.is_active=1 AND v.stock_quantity>0)',
+            [array_values($ids), $this->currency()],
+            [ArrayParameterType::INTEGER, ParameterType::STRING],
+        ), 'name', 'id');
+
+        if (!$categories) {
+            return [];
+        }
+        $products = $this->rows->matching(Product::class, ['id' => array_keys($categories)]);
+        return array_column($this->projectProducts($products, $categories, $request), null, 'id');
+    }
+
+    private function related(Request $request): object
+    {
+        $id = $this->priceBound($request, 'relatedTo');
+        $source = $this->product($id);
+        $tags = array_filter(explode(',', $source->tags), 'strlen');
+        $score = '(p.category_id = ?)';
+
+        foreach ($tags as $tag) {
+            $score .= ' + (FIND_IN_SET(?, p.tags)>0)';
+        }
+        $ids = $this->database->fetchFirstColumn(
+            "SELECT p.id, $score AS relevance
+            FROM shop_product p JOIN shop_category c ON c.id=p.category_id
+            WHERE p.id<>? AND p.published=1 AND c.visible=1 AND p.currency=?
+            AND EXISTS (SELECT 1 FROM shop_product_variant v WHERE v.product_id=p.id AND v.is_active=1 AND v.stock_quantity>0)
+            HAVING relevance>0 ORDER BY relevance DESC, (p.category_id=?) DESC, p.id LIMIT 4",
+            [$source->categoryId,...array_values($tags),$id,$this->currency(),$source->categoryId]
+        );
+        $products = $this->selected($ids, $request);
+        $items = [];
+
+        foreach ($ids as $key) {
+            if (isset($products[$key])) {
+                $items[] = $products[$key];
+            }
+        }
+        return (object)['items' => $items,'total' => count($items)];
+    }
+
     public function search(Request $request): object
     {
+        if ($request->query->has('relatedTo')) {
+            return $this->related($request);
+        }
         $category = $request->query->getString('category');
         $term = mb_strtolower(trim($request->query->getString('q')));
         $minimum = $this->priceBound($request, 'minPrice');

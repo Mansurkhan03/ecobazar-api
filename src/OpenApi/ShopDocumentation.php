@@ -90,11 +90,16 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
             }
         }
 
+        if ($path === '/admin/media' && $method === 'get') {
+            $parameters[] = new Parameter('page', 'query', schema:['type' => 'integer','minimum' => 1]);
+        }
+
         if ($path === '/categories') {
             $parameters[] = new Parameter('view', 'query', schema: ['type' => 'string', 'enum' => ['cards']]);
         }
 
         if ($path === '/products' && $method === 'get') {
+            $parameters[] = new Parameter('relatedTo', 'query', schema:['type' => 'integer','minimum' => 1]);
             $parameters[] = new Parameter('categoryId', 'query', schema: ['type' => 'integer', 'minimum' => 1]);
 
             foreach (['q', 'category'] as $field) {
@@ -166,12 +171,12 @@ final readonly class ShopDocumentation implements OpenApiFactoryInterface
             $properties[$field] = match ($field) {
                 'id' => ['oneOf' => [['type' => 'integer'], ['type' => 'string']]],
                 'roles', 'topics' => ['type' => 'array','items' => ['type' => 'string']],
-                'params' => ['type' => 'object'],
+                'translations','params' => ['type' => 'object'],
                 'items', 'variants' => ['type' => 'array', 'items' => ['type' => 'object']],
                 'position', 'discountValue', 'expectedTotal' => ['type' => 'integer'],
-                'imageId', 'promoId', 'deliveryZoneId', 'maxDiscountAmount', 'minCartTotal', 'startsAt', 'expiresAt', 'usageLimit', 'perCustomerLimit' => ['type' => 'integer', 'nullable' => true],
+                'mobileImageId','endsAt','imageId', 'promoId', 'deliveryZoneId', 'maxDiscountAmount', 'minCartTotal', 'startsAt', 'expiresAt', 'usageLimit', 'perCustomerLimit' => ['type' => 'integer', 'nullable' => true],
                 'variantId', 'stockQuantity', 'sortOrder', 'lowStockThreshold', 'quantityDelta', 'expectedQuantity', 'amount', 'returnId', 'rating', 'quantity', 'delivery', 'quoteId', 'version', 'categoryId', 'price', 'stock', 'fee' => ['type' => 'integer'],
-                'isFeatured', 'isActive', 'visible', 'published', 'enabled' => ['type' => 'boolean'],
+                'inLibrary','isFeatured', 'isActive', 'visible', 'published', 'enabled' => ['type' => 'boolean'],
                 'file' => ['type' => 'string', 'format' => $fields === ['file'] ? 'binary' : 'byte'],
                 'imageIds' => ['type' => 'array', 'items' => ['type' => 'integer']],
                 'paymentMethods' => ['type' => 'array', 'items' => ['type' => 'string']],

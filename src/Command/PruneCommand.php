@@ -51,6 +51,7 @@ final class PruneCommand extends Command
             $this->db->executeStatement('DELETE FROM shop_quote WHERE expires < ? AND NOT EXISTS (SELECT 1 FROM shop_purchase p WHERE p.quote_id = shop_quote.id)', [time()]);
             $this->releaseExpiredOrders();
             $used = array_map('intval', $this->db->fetchFirstColumn('SELECT image_id FROM shop_category WHERE image_id IS NOT NULL
+                UNION SELECT mobile_image_id FROM shop_home_entry WHERE mobile_image_id IS NOT NULL
                 UNION SELECT image_id FROM shop_home_entry WHERE image_id IS NOT NULL'));
 
             foreach ($this->rows->list(Product::class) as $product) {
@@ -60,7 +61,7 @@ final class PruneCommand extends Command
             $files = [];
 
             foreach ($this->rows->list(Media::class) as $media) {
-                if ($media->created < time() - 86400 && !in_array($media->id, $used, true)) {
+                if (!$media->inLibrary && $media->created < time() - 86400 && !in_array($media->id, $used, true)) {
                     $path = $this->params->getString('shop.media') . '/' . $media->filename;
                     $files[] = $path;
                     array_push($files, ...ResponsiveImages::paths($path));
